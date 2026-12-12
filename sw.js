@@ -1,5 +1,5 @@
 // Cache hors-ligne. La version change à chaque mise à jour de l'application.
-const CACHE = 'kumite2027-aabff58d74';
+const CACHE = 'kumite2027-c2cbd03c41';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-512-maskable.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
