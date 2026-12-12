@@ -138,6 +138,23 @@ label.opt input{width:20px;height:20px;accent-color:var(--accent)}
 .status.ok{color:var(--c-application)} .status.err{color:var(--accent)}
 details summary{cursor:pointer;font-weight:600;padding:4px 0}
 
+/* Rôle (entraîneur / lecture) */
+header.top{display:flex;align-items:center;gap:10px}
+header.top .titles{flex:1;min-width:0}
+.role-chip{border:1px solid rgba(255,255,255,.55);background:rgba(255,255,255,.12);color:#fff;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+.gate{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;display:flex;align-items:flex-start;justify-content:center;padding:calc(env(safe-area-inset-top) + 28px) 16px 28px}
+.gate[hidden]{display:none}
+.gate-card{width:100%;max-width:420px}
+.gate-card .logo{width:72px;height:72px;border-radius:18px;display:block;margin:0 auto 10px}
+.gate-card h1{text-align:center;font-size:22px;margin:0 0 4px}
+.gate-card .lead{text-align:center;color:var(--muted);margin:0 0 20px}
+.btn.big{width:100%;padding:14px;font-size:16px}
+.sep{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;margin:18px 0}
+.sep::before,.sep::after{content:"";flex:1;height:1px;background:var(--line)}
+.gate form .field{margin-bottom:10px}
+.gate .close{display:block;margin:14px auto 0;background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer}
+.gate .close[hidden]{display:none}
+
 /* Tabs */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding-bottom:env(safe-area-inset-bottom)}
 .tab{flex:1;max-width:150px;height:var(--tab-h);border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;color:var(--muted);cursor:pointer}
@@ -147,9 +164,31 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--card
 </head>
 <body>
 <header class="top">
-  <h1>Programme Kumite 2027</h1>
-  <p id="subtitle">Équipe nationale · Senior &amp; Junior</p>
+  <div class="titles">
+    <h1>Programme Kumite 2027</h1>
+    <p id="subtitle">Équipe nationale · Senior &amp; Junior</p>
+  </div>
+  <button class="role-chip" id="role-chip" type="button"></button>
 </header>
+
+<div class="gate" id="gate" hidden role="dialog" aria-modal="true" aria-labelledby="gate-title">
+  <div class="gate-card">
+    <img class="logo" src="icon-192.png" alt="">
+    <h1 id="gate-title">Programme Kumite 2027</h1>
+    <p class="lead">Choisissez comment ouvrir l'application.</p>
+    <button class="btn primary big" type="button" id="as-viewer">Consulter le programme</button>
+    <p class="small muted" style="text-align:center;margin:8px 0 0">Mode lecture : séances, calendrier, compétitions, rappels et PDF. Aucune modification possible.</p>
+    <div class="sep">ou</div>
+    <form class="card" id="login-form" autocomplete="on">
+      <h3 style="margin-top:0">Connexion entraîneur</h3>
+      <label class="field"><span>Identifiant</span><input name="user" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+      <label class="field"><span>Mot de passe</span><input name="pass" type="password" autocomplete="current-password" required></label>
+      <button class="btn primary" type="submit" style="width:100%">Se connecter</button>
+      <div class="status err" id="login-err" role="alert"></div>
+    </form>
+    <button class="close" type="button" id="gate-close" hidden>Annuler</button>
+  </div>
+</div>
 
 <main>
   <section class="view active" id="v-today" aria-label="Aujourd'hui"></section>
@@ -243,6 +282,37 @@ function parseProgramme(rows) {
   }
   return { sessions, weeks };
 }
+
+/* ---------- Rôle : entraîneur (connexion) ou lecture seule ----------
+   Site statique : la vérification se fait dans le navigateur. Seule l'empreinte SHA-256
+   du mot de passe est stockée ici, jamais le mot de passe lui-même. */
+const LS_ROLE = 'kumite2027.role';
+const ADMIN_USER = 'thamer';
+const ADMIN_HASH = '7bec641788206b3595c5c89036a8a90315d4f5d0505c46dcfbc1e2cfe5e29262';
+const getRole = () => localStorage.getItem(LS_ROLE);            // 'admin' | 'viewer' | null
+const isAdmin = () => getRole() === 'admin';
+async function sha256hex(s) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+async function checkLogin(user, pass) {
+  if (!window.crypto || !crypto.subtle) throw new Error('crypto');
+  return user.trim().toLowerCase() === ADMIN_USER && (await sha256hex('kumite2027:' + pass)) === ADMIN_HASH;
+}
+function setRole(r) { localStorage.setItem(LS_ROLE, r); renderRole(); renderSet(); }
+function renderRole() {
+  const chip = document.getElementById('role-chip');
+  chip.textContent = isAdmin() ? '✓ Entraîneur' : 'Lecture seule';
+  chip.setAttribute('aria-label', isAdmin() ? 'Connecté en entraîneur. Ouvrir le compte' : 'Mode lecture. Se connecter en entraîneur');
+}
+function openGate(canClose) {
+  const g = document.getElementById('gate');
+  document.getElementById('gate-close').hidden = !canClose;
+  document.getElementById('login-err').textContent = '';
+  document.getElementById('login-form').reset();
+  g.hidden = false;
+}
+const closeGate = () => { document.getElementById('gate').hidden = true; };
 
 /* ---------- Imports enregistrés sur le téléphone ---------- */
 const LS_IMPORTS = 'kumite2027.imports', LS_SETTINGS = 'kumite2027.settings';
@@ -504,7 +574,11 @@ function renderSet() {
   </div>
 
   <h2 style="margin-top:28px">Mettre à jour le programme</h2>
-  <div class="card">
+  ${!isAdmin() ? `<div class="card">
+    <p style="margin-top:0">Programme chargé : du <b>${MODEL.first ? fmtLong(MODEL.first) : '—'}</b> au <b>${MODEL.last ? fmtLong(MODEL.last) : '—'}</b> (${MODEL.sessions.length} séances).</p>
+    <p class="help">🔒 Mode lecture : la mise à jour du programme est réservée à l'entraîneur.</p>
+    <button class="btn" id="open-login">Connexion entraîneur</button>
+  </div>` : `<div class="card">
     <p style="margin-top:0">Programme chargé : du <b>${MODEL.first ? fmtLong(MODEL.first) : '—'}</b> au <b>${MODEL.last ? fmtLong(MODEL.last) : '—'}</b> (${MODEL.sessions.length} séances).</p>
     <p class="help">Pour le trimestre suivant, importez le nouveau fichier Excel. Il doit garder les mêmes colonnes : <i>Date · Jour · Horaire · Type · Objectif · Contenu détaillé · Volume · Intensité · Récupération · Adaptation / suivi</i>, et les lignes de semaine sous la forme « 05/04/2027 – Thème : description ». Les jours importés remplacent ceux déjà présents.</p>
     <input type="file" id="xlsx" accept=".xlsx,.xls" hidden>
@@ -512,6 +586,13 @@ function renderSet() {
     <div id="imp-status" class="status" role="status"></div>
     ${imps.length ? `<h3>Fichiers importés</h3>${imps.map((x, i) => `<div class="row small" style="padding:6px 0"><span style="flex:1">${esc(x.name)} <span class="muted">· ${x.count} séances · ${new Date(x.at).toLocaleDateString('fr-FR')}</span></span><button class="btn" data-rm-import="${i}">Retirer</button></div>`).join('')}` : ''}
     <p class="help small" style="margin-bottom:0">L'import se fait sur ce téléphone uniquement et demande une connexion internet le temps de lire le fichier.</p>
+  </div>`}
+
+  <h2 style="margin-top:28px">Compte</h2>
+  <div class="card">
+    ${isAdmin()
+      ? `<p style="margin-top:0">Connecté en <b>entraîneur</b> (${ADMIN_USER}).</p><button class="btn" id="logout">Se déconnecter (passer en lecture seule)</button>`
+      : `<p style="margin-top:0">Mode <b>lecture seule</b>.</p><button class="btn primary" id="open-login2">Connexion entraîneur</button>`}
   </div>
 
   <h2 style="margin-top:28px">Installer l'application</h2>
@@ -690,6 +771,7 @@ async function loadSheetJs() {
   return window.XLSX;
 }
 async function importFile(file) {
+  if (!isAdmin()) return;
   const st = document.getElementById('imp-status');
   st.className = 'status'; st.textContent = 'Lecture du fichier…';
   try {
@@ -728,7 +810,7 @@ function show(view) {
 }
 document.querySelector('nav.tabs').addEventListener('click', e => { const t = e.target.closest('.tab'); if (t) show(t.dataset.view); });
 document.querySelector('main').addEventListener('click', e => {
-  const t = e.target.closest('[data-shift],[data-goto],[data-month],[data-day],[data-filter],[data-rm-import],#dl-ics,#pick-xlsx,#install,#pdf-month');
+  const t = e.target.closest('[data-shift],[data-goto],[data-month],[data-day],[data-filter],[data-rm-import],#dl-ics,#pick-xlsx,#install,#pdf-month,#open-login,#open-login2,#logout');
   if (!t) return;
   if (t.dataset.shift) { viewDay = addDays(viewDay, +t.dataset.shift); renderToday(); }
   else if (t.dataset.goto) { e.preventDefault(); viewDay = t.dataset.goto; renderToday(); show('today'); }
@@ -739,7 +821,10 @@ document.querySelector('main').addEventListener('click', e => {
     renderCal();
   }
   else if (t.dataset.filter) { compFilter = t.dataset.filter; renderComp(); }
+  else if (t.id === 'open-login' || t.id === 'open-login2') openGate(true);
+  else if (t.id === 'logout') setRole('viewer');
   else if (t.dataset.rmImport !== undefined) {
+    if (!isAdmin()) return;
     if (!confirm('Retirer ce fichier importé ? Les jours qu\'il contenait reviendront au programme d\'origine.')) return;
     const list = loadImports(); list.splice(+t.dataset.rmImport, 1); saveImports(list); buildModel(); renderAll();
   }
@@ -775,7 +860,24 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
-buildModel(); initCal(); loadSettings(); renderAll();
+/* Écran d'accueil et connexion */
+document.getElementById('role-chip').addEventListener('click', () => {
+  if (isAdmin()) { show('set'); document.getElementById('logout')?.scrollIntoView({ block: 'center' }); }
+  else openGate(true);
+});
+document.getElementById('as-viewer').addEventListener('click', () => { if (!isAdmin()) setRole('viewer'); closeGate(); });
+document.getElementById('gate-close').addEventListener('click', closeGate);
+document.getElementById('login-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, err = document.getElementById('login-err');
+  try {
+    if (await checkLogin(f.user.value, f.pass.value)) { setRole('admin'); closeGate(); f.reset(); }
+    else { err.textContent = 'Identifiant ou mot de passe incorrect.'; f.pass.value = ''; f.pass.focus(); }
+  } catch { err.textContent = 'Connexion impossible dans ce navigateur. Ouvrez le lien https:// de l\'application.'; }
+});
+
+buildModel(); initCal(); loadSettings(); renderAll(); renderRole();
+if (!getRole()) openGate(false);
 </script>
 </body>
 </html>
