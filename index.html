@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Programme Kumite 2027</title>
+<meta name="theme-color" content="#B3122E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kumite 2027">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{
+  --bg:#F5F4F1; --card:#FFFFFF; --ink:#1B1C1F; --muted:#6B6F76; --line:#E4E2DD;
+  --accent:#B3122E; --accent-soft:#F8E3E6; --gold:#B7791F; --gold-soft:#FBF0DC;
+  --c-physique:#D9622B; --c-technique:#2F6FDB; --c-tactique:#7A4FD0; --c-application:#0E8F7E;
+  --c-stage:#B3122E; --c-repos:#8A8F98; --c-apreciser:#A9ADB4;
+  --radius:14px; --tab-h:64px;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#121316; --card:#1C1D21; --ink:#ECECEE; --muted:#9A9EA6; --line:#2C2E33;
+    --accent:#E0435C; --accent-soft:#3A1C22; --gold:#E0A84A; --gold-soft:#33291A;
+    --c-physique:#F08550; --c-technique:#6597F0; --c-tactique:#A283E8; --c-application:#3BBDA9;
+    --c-stage:#E0435C; --c-repos:#8A8F98; --c-apreciser:#6E727A; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}
+header.top{position:sticky;top:0;z-index:5;background:var(--accent);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 18px 12px}
+header.top h1{margin:0;font-size:18px;font-weight:700;letter-spacing:.2px}
+header.top p{margin:2px 0 0;font-size:13px;opacity:.85}
+main{max-width:720px;margin:0 auto;padding:16px 14px calc(var(--tab-h) + env(safe-area-inset-bottom) + 24px)}
+section.view{display:none} section.view.active{display:block}
+h2{font-size:20px;margin:6px 0 12px}
+h3{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:22px 0 8px;font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin-bottom:10px}
+.muted{color:var(--muted)} .small{font-size:13px}
+.row{display:flex;align-items:center;gap:10px}
+.spacer{flex:1}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 14px;cursor:pointer;font-weight:600}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.icon{width:40px;height:40px;padding:0;display:inline-grid;place-items:center;font-size:20px;line-height:1}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:focus-visible,.tab:focus-visible,.day:focus-visible,.chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Day header */
+.dayhead{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.dayhead .title{flex:1;text-align:center}
+.dayhead .title b{display:block;font-size:19px;text-transform:capitalize}
+.dayhead .title span{font-size:13px;color:var(--muted)}
+.banner{border-radius:var(--radius);padding:12px 14px;margin-bottom:10px;font-size:14px}
+.banner b{display:block;font-size:15px;margin-bottom:2px}
+.banner.week{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--ink)}
+.banner.stage{background:var(--accent-soft);border-left:4px solid var(--accent)}
+.banner.comp{background:var(--gold-soft);border-left:4px solid var(--gold)}
+
+/* Session card */
+.session{position:relative;padding-left:18px;overflow:hidden}
+.session::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--cat)}
+.session .head{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}
+.time{font-weight:800;font-size:17px;font-variant-numeric:tabular-nums;min-width:52px}
+.time.none{font-weight:600;font-size:13px;color:var(--muted)}
+.type{font-weight:700}
+.tag{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--cat) 15%,transparent);color:var(--cat)}
+.session .obj{font-weight:600;margin:6px 0 2px}
+.session .content{margin:2px 0}
+.session .notes{margin-top:8px;font-size:14px;color:var(--muted);border-top:1px dashed var(--line);padding-top:8px}
+.session .notes b{color:var(--ink);font-weight:600}
+.todo{font-style:italic;color:var(--muted);font-size:14px}
+.empty{text-align:center;padding:26px 16px}
+.empty .big{font-size:34px;margin-bottom:4px}
+
+/* Mini list */
+.mini{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.mini:last-child{border-bottom:0}
+.mini .dot{width:10px;height:10px;border-radius:50%;background:var(--cat);flex:none}
+.mini .when{font-size:13px;color:var(--muted)}
+.count{font-weight:800;font-size:15px;white-space:nowrap;text-align:right}
+.count small{display:block;font-weight:500;font-size:12px;color:var(--muted)}
+
+/* Calendar */
+.calhead{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.calhead b{flex:1;text-align:center;font-size:18px;text-transform:capitalize}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.grid .dow{font-size:11px;text-align:center;color:var(--muted);font-weight:700;text-transform:uppercase;padding:4px 0}
+.day{position:relative;aspect-ratio:1/1.05;border-radius:10px;background:var(--card);border:1px solid var(--line);padding:4px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;cursor:pointer;min-height:44px}
+.day.out{opacity:.35}
+.day .n{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.day.today .n{background:var(--ink);color:var(--bg);border-radius:999px;padding:0 7px}
+.day.sel{outline:2px solid var(--accent);outline-offset:-1px}
+.day .dots{display:flex;gap:3px;min-height:7px}
+.day .dots i{width:7px;height:7px;border-radius:50%;background:var(--cat)}
+.day.stage{background:var(--accent-soft)}
+.day.comp::after{content:"";position:absolute;top:3px;right:3px;width:8px;height:8px;border-radius:2px;background:var(--gold);transform:rotate(45deg)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin:12px 0 4px;font-size:13px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:9px;height:9px;border-radius:50%;background:var(--cat);display:inline-block}
+.legend i.sq{border-radius:2px;transform:rotate(45deg);background:var(--gold)}
+.legend i.bg{border-radius:3px;background:var(--accent-soft);border:1px solid var(--accent)}
+
+/* Chips */
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;font-weight:600;font-size:14px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.event{display:flex;gap:14px;align-items:flex-start}
+.event .date{min-width:58px;text-align:center;border-radius:10px;padding:6px 4px;background:var(--bg);border:1px solid var(--line)}
+.event .date b{display:block;font-size:20px;line-height:1.1}
+.event .date span{font-size:11px;text-transform:uppercase;font-weight:700;color:var(--muted)}
+.event .body{flex:1;min-width:0}
+.event .name{font-weight:700}
+.event.past{opacity:.5}
+.event.next{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.badge{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;padding:2px 7px;border-radius:6px;margin-right:4px}
+.badge.senior{background:var(--accent-soft);color:var(--accent)}
+.badge.junior{background:color-mix(in srgb,var(--c-technique) 15%,transparent);color:var(--c-technique)}
+.badge.stage{background:color-mix(in srgb,var(--c-application) 15%,transparent);color:var(--c-application)}
+.badge.warn{background:var(--gold-soft);color:var(--gold)}
+
+/* Team */
+.athlete{display:flex;align-items:center;gap:14px}
+.rank{font-size:24px;font-weight:800;min-width:64px;font-variant-numeric:tabular-nums;color:var(--accent)}
+.rank small{display:block;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;color:var(--muted);letter-spacing:.4px}
+
+/* Forms */
+label.opt{display:flex;align-items:center;gap:10px;padding:8px 0;cursor:pointer}
+label.opt input{width:20px;height:20px;accent-color:var(--accent)}
+.field{display:flex;flex-direction:column;gap:4px;flex:1}
+.field span{font-size:13px;color:var(--muted)}
+.field input,.field select{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 10px}
+.help{font-size:14px;color:var(--muted)}
+.help li{margin:4px 0}
+.status{font-size:14px;margin-top:10px}
+.status.ok{color:var(--c-application)} .status.err{color:var(--accent)}
+details summary{cursor:pointer;font-weight:600;padding:4px 0}
+
+/* Tabs */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding-bottom:env(safe-area-inset-bottom)}
+.tab{flex:1;max-width:150px;height:var(--tab-h);border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;color:var(--muted);cursor:pointer}
+.tab svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.tab[aria-selected="true"]{color:var(--accent)}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Programme Kumite 2027</h1>
+  <p id="subtitle">Équipe nationale · Senior &amp; Junior</p>
+</header>
+
+<main>
+  <section class="view active" id="v-today" aria-label="Aujourd'hui"></section>
+  <section class="view" id="v-cal" aria-label="Calendrier"></section>
+  <section class="view" id="v-comp" aria-label="Compétitions"></section>
+  <section class="view" id="v-team" aria-label="Équipe"></section>
+  <section class="view" id="v-set" aria-label="Rappels"></section>
+</main>
+
+<nav class="tabs" role="tablist">
+  <button class="tab" role="tab" data-view="today" aria-selected="true">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Aujourd'hui</button>
+  <button class="tab" role="tab" data-view="cal" aria-selected="false">
+    <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendrier</button>
+  <button class="tab" role="tab" data-view="comp" aria-selected="false">
+    <svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg>Compétitions</button>
+  <button class="tab" role="tab" data-view="team" aria-selected="false">
+    <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a5.5 5.5 0 0 1 3.5 6"/></svg>Équipe</button>
+  <button class="tab" role="tab" data-view="set" aria-selected="false">
+    <svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>Rappels</button>
+</nav>
+
+<script>
+const DATA = {"version":"2027-T1","programme":[["04/01/2027 – Reprise et évaluation: Réinstaller les bases, observer les profils et établir les références individuelles.",null,null,null,null,null,null,null,null,null],["2027-01-04T00:00:00","Lundi","—","Préparation physique",null,null,null,null,null,null],["2027-01-05T00:00:00","Mardi","08h00","Technique Kumite","Déplacements et gestion de distance ","Répétition des techniques perfectionnement des attaques",null,null,null,"Qualité d'appuis et posture; pas de contact dur."],["2027-01-05T00:00:00","Mardi","16h00","Technique Kumite","Attaques directes et précision","Répétition des techniques perfectionnement des attaques+contres",null,null,null,"Adapter les techniques au règlement et au profil de l'athlète."],["2027-01-06T00:00:00","Mercredi","—","Préparation physique",null,null,null,null,null,null],["2027-01-07T00:00:00","Jeudi","08h00","Technique Kumite","Défense, esquive et contre-attaque","Répétition des techniques en travaillant sur les techniques d'attaque et de contre de suite, avec changement de l'axe.",null,null,null,"Progression du prévisible vers l'incertain."],["2027-01-07T00:00:00","Jeudi","16h00","Technico-tactique","Timing, anticipation et feintes","Déclenchement sur ouverture, feintes simples, provoquer la réaction, attaquer sur préparation; distance et timing.",null,null,null,"Donner un thème tactique précis à chaque round."],["2027-01-08T00:00:00","Vendredi","08h00","Préparation physique",null,null,null,null,null,null],["2027-01-08T00:00:00","Vendredi","16h00","Technique d’application","Application technico-tactique en situation de combat","Mise en application des techniques travaillées : enchaînements attaque/contre-attaque, timing, gestion de distance, prise de décision et adaptation à l’adversaire. Situations dirigées puis opposition contrôlée.",null,null,null,"Senior : complexité et intensité adaptées. Junior : opposition contrôlée, priorité à la maîtrise technique et à la sécurité + recorder des situation pour le visionnage, "],["2027-01-09T00:00:00","Samedi","08h00","Technique Kumite","Combinaisons et transitions","Enchaînements attaque–attaque, attaque–contre, changement de niveau/distance; précision sur cible.",null,null,null,"Privilégier précision, équilibre et retour en garde."],["2027-01-10T00:00:00",null,null,null,null,null,null,null,null,null],["11/01/2027 – Développement général: Développer force générale, mobilité, coordination et qualité des déplacements Kumite.",null,null,null,null,null,null,null,null,null],["2027-01-11T00:00:00","Lundi","—",null,null,null,null,null,null,null],["2027-01-12T00:00:00","Mardi","08h00","Technique Kumite","Déplacements et gestion de distance ","Enchaînements attaque–attaque, attaque–contre, changement de niveau/distance; précision sur cible.",null,null,null,"Qualité d'appuis et posture; pas de contact dur."],["2027-01-12T00:00:00","Mardi","16h00","Technique Kumite","Attaques directes et précision","Kizami-zuki / gyaku-zuki et techniques de jambe adaptées; entrée, distance, cible, retour en garde; travail sur cibles puis partenaire.",null,null,null,"Adapter les techniques au règlement et au profil de l'athlète."],["2027-01-13T00:00:00","Mercredi","—","Préparation physique",null,null,null,null,null,null],["2027-01-14T00:00:00","Jeudi","08h00","Technique Kumite","Défense, esquive et contre-attaque","Lecture du signal, esquive/retrait, blocage adapté, contre-attaque immédiate.",null,null,null,"Progression du prévisible vers l'incertain."],["2027-01-14T00:00:00","Jeudi","16h00","Technico-tactique","Timing, anticipation et feintes","Déclenchement sur ouverture, feintes simples, provoquer la réaction, attaquer sur préparation; distance et timing.",null,null,null,"Donner un thème tactique précis à chaque round."],["2027-01-15T00:00:00","Vendredi","08h00","Préparation physique",null,null,null,null,null,null],["2027-01-15T00:00:00","Vendredi","16h00","Technique d’application","Application technico-tactique en situation de combat","Mise en application des techniques travaillées : enchaînements attaque/contre-attaque, timing gestion de distance prise de décision et adaptation a l’adversaire. Situations dirigées puis opposition contrôlée.",null,null,null,"Senior : complexité et intensité adaptées. Junior  opposition contrôlée, priorité à la maîtrise technique et à la sécurité."],["2027-01-16T00:00:00",null,null,null,null,null,null,null,null,null],["2027-01-17T00:00:00","Dimanche","08h00","Repos","Récupération","Repos complet; activité douce facultative et mobilité légère si besoin.","—",null,"—","Surveiller sommeil, douleurs et fatigue."],["18/01/2027 – Développement général: Augmenter progressivement le travail de force et la capacité à répéter des actions rapides.",null,null,null,null,null,null,null,null,null],["2027-01-18T00:00:00","Lundi","—","Préparation physique",null,null,null,null,null,null],["2027-01-19T00:00:00","Mardi","08h00","Technique Kumite","Déplacements et gestion de distance (maai)","Répétition des techniques avec jeux de réflexes",null,null,null,null],["2027-01-19T00:00:00","Mardi","16h00","Technique Kumite","Attaques directes et précision","Répétition des techniques avec travail sur le timing",null,null,null,"Adapter les techniques au règlement et au profil de l'athlète."],["2027-01-20T00:00:00","Mercredi","—","Préparation physique",null,null,null,null,null,null],["2027-01-21T00:00:00","Jeudi","08h00","Technique Kumite","Défense, esquive et contre-attaque","Attaque initiale, esquive défensive et enchaînement par une deuxième attaque.",null,null,null,"Progression du prévisible vers l'incertain."],["2027-01-21T00:00:00","Jeudi","16h00","Technico-tactique","Timing, anticipation et feintes","Travail sur des zones limitées (éviter le JOGAI) :",null,null,null,"Donner un thème tactique précis à chaque round."],["2027-01-22T00:00:00","Vendredi","08h00","Préparation physique",null,null,null,null,null,null],["2027-01-22T00:00:00",null,null,null,null,null,null,null,null,null],["2027-01-23T00:00:00","Samedi","08h00","Technique Kumite","Combinaisons et transitions","Enchaînements attaque–attaque, attaque–contre, changement de niveau/distance; précision sur cible puis partenaire.",null,null,null,"Privilégier précision, équilibre et retour en garde."],["2027-01-24T00:00:00","Dimanche","08h00","Repos","Récupération","Repos complet; activité douce facultative et mobilité légère si besoin.","—",null,null,"Surveiller sommeil, douleurs et fatigue."],["25/01/2027 – Allègement et préparation du stage: Consolider les acquis, réaliser un contrôle intermédiaire et arriver frais au stage.",null,null,null,null,null,null,null,null,null],["2027-01-25T00:00:00","Lundi","—","Préparation physique",null,null,null,null,null,null],["2027-01-26T00:00:00","Mardi","08h00","Technique Kumite","Déplacements et gestion de distance (maai)","Garde, déplacements avant/arrière/latéraux, entrée-sortie, contrôle de distance avec partenaire; déplacements réactifs au signal.",null,null,null,"Qualité d'appuis et posture; pas de contact dur. Arriver frais au stage du 1er février."],["2027-01-26T00:00:00","Mardi","16h00","Technique Kumite","Attaques directes et précision","Kizami-zuki / gyaku-zuki et techniques de jambe adaptées; entrée, distance, cible, retour en garde; travail sur cibles puis partenaire.",null,null,null,"Adapter les techniques au règlement et au profil de l'athlète. Arriver frais au stage du 1er février."],["2027-01-27T00:00:00","Mercredi","—","Préparation physique",null,null,null,null,null,null],["2027-01-28T00:00:00","Jeudi","08h00","Technique Kumite","Défense, esquive et contre-attaque","Lecture du signal, esquive/retrait, blocage adapté, contre-attaque immédiate; exercices à choix simple puis choix du partenaire.",null,null,null,"Progression du prévisible vers l'incertain. Arriver frais au stage du 1er février."],["2027-01-28T00:00:00","Jeudi","16h00","Technico-tactique","Timing, anticipation et feintes","Déclenchement sur ouverture, feintes simples, provoquer la réaction, attaquer sur préparation; distance et timing.",null,null,null,"Donner un thème tactique précis à chaque round. Arriver frais au stage du 1er février."],["2027-01-29T00:00:00",null,null,null,null,null,null,null,null,null],["2027-01-29T00:00:00","Vendredi","16h00","Technique d’application","Application technico-tactique en situation de combat","Mise en application des techniques travaillées : enchaînements attaque/contre-attaque, timing, gestion de distance, prise de décision et adaptation à l’adversaire. Situations dirigées puis opposition contrôlée.",null,null,null,"Senior : complexité et intensité adaptées. Junior : opposition contrôlée, priorité à la maîtrise technique et à la sécurité."],["2027-01-30T00:00:00","Samedi","08h00","Technique Kumite","Combinaisons et transitions","Enchaînements attaque–attaque, attaque–contre, changement de niveau/distance; précision sur cible puis partenaire.",null,null,null,"Privilégier précision, équilibre et retour en garde. Arriver frais au stage du 1er février."],["2027-01-31T00:00:00","Dimanche","08h00","Repos","Récupération","Repos complet; activité douce facultative et mobilité légère si besoin.",null,null,null,"Surveiller sommeil, douleurs et fatigue. Arriver frais au stage du 1er février."],["01/02/2027 – STAGE NATIONAL: Évaluation, développement spécifique Kumite, opposition contrôlée et cohésion Senior–Junior.",null,null,null,null,null,null,null,null,null],["2027-02-01T00:00:00","Lundi","08h00",null,null,null,null,null,null,null],["2027-02-01T00:00:00","Lundi","16h00","Stage – Évaluation","Évaluation initiale et repères","Tests simples adaptés : mobilité, accélération courte, saut horizontal/vertical si matériel, répétition d'actions; échauffement standardisé.",null,null,null,"Comparer chaque athlète à ses propres références."],["2027-02-02T00:00:00","Mardi","08h00","repetition Technique simple et correction",null,null,null,null,null,null],["2027-02-02T00:00:00","Mardi","16h00","Stage – Technique","Technique complexe et timing","Enchaînements techniques complexes, combinaisons offensives/défensives, travail du timing, situations dirigées",null,null,null,"Précision avant vitesse maximale."],["2027-02-03T00:00:00","Mercredi","08h00","Stage – Physique",null,null,null,null,null,null],["2027-02-03T00:00:00","Mercredi","16h00","repos",null,null,null,null,null,null],["2027-02-04T00:00:00","Jeudi","08h00","Stage – Technique","Timing et distance","Feintes, déclenchement, anticipation et lecture de l'adversaire.",null,null,null,"Varier les partenaires."],["2027-02-04T00:00:00","Jeudi","16h00","Stage – Technique","Situations réelles : Attaquant vs Contreur","Travail sur les différentes parties des combats gestion de l'intensité et des stratégies adaptées à chaque phase + des combats libres( récorder )",null,null,null,"Varier les partenaires."],["2027-02-05T00:00:00","Vendredi","08h00","Stage – Technico-tactique","Séance technique modérée","Révision technique, ajustements individuels, travail de précision et d’efficacité, préparation aux combats",null,null,null,"Thèmes individualisés."],["2027-02-05T00:00:00",null,null,null,null,null,null,null,null,null],["2027-02-05T00:00:00","vendredi","16h00","Stage – Simulation","combats arbitrés recorder ","Échauffement individuelle , combats arbitrés recorder , ",null,null,null,"Adapter le nombre de combats à l'âge et à l'état de fatigue."],["2027-02-06T00:00:00","Samedi","16h00","Stage – Analyse+ visionnage ","Vidéo et correction","Retour vidéo, identification de 1–2 axes individuels, mobilité et récupération.",null,null,null,"Bilan individuel."],["2027-02-07T00:00:00","Dimanche","08h00","Stage – Récupération","Récupération et bilan","Mobilité douce, respiration, bilan subjectif, douleurs, sommeil et disponibilité.",null,null,null,"Pas de séance dure; fin du stage."],["08/02/2027 – Récupération post-stage: Récupération active, mobilité, correction technique et reprise progressive.",null,null,null,null,null,null,null,null,null],["2027-02-08T00:00:00","Lundi","—","Préparation physique",null,null,null,null,null,null],["2027-02-09T00:00:00","Mardi","08h00","Technique Kumite","Réactivation technique après le stage, révision des fondamentaux et mise en route",null,null,null,null,"Qualité d'appuis et posture; pas de contact dur. Semaine allégée après le stage."],["2027-02-09T00:00:00","Mardi","16h00","Technique Kumite","Attaques directes et précision","Répétition des techniques avec précision des attaques ",null,null,null,"Adapter les techniques au règlement et au profil de l'athlète. Semaine allégée après le stage."],["2027-02-10T00:00:00","Mercredi","—","Préparation physique",null,null,null,null,null,null],["2027-02-11T00:00:00","Jeudi","16h00","Technique Kumite","Défense, esquive et contre-attaque","Lecture du signal, esquive/retrait, blocage adapté, contre-attaque immédiate; exercices à choix simple puis choix du partenaire.",null,null,null,"Progression du prévisible vers l'incertain. Semaine allégée après le stage."],["2027-02-11T00:00:00",null,null,null,null,null,null,null,null,null],["2027-02-12T00:00:00","Vendredi","08h00","Préparation physique",null,null,null,null,null,null],["2027-02-12T00:00:00","Vendredi","16h00","Technique d’application","Application technico-tactique en situation de combat","Mise en application des techniques travaillées : enchaînements attaque/contre-attaque, timing, gestion de distance, prise de décision et adaptation à l’adversaire. Situations dirigées puis opposition contrôlée.",null,null,null,"Senior : complexité et intensité adaptées. Junior : opposition contrôlée, priorité à la maîtrise technique et à la sécurité."],["2027-02-13T00:00:00","Samedi","08h00","Technique Kumite","Combinaisons et transitions","Enchaînements attaque–attaque, attaque–contre, changement de niveau/distance; précision sur cible puis partenaire.",null,null,null,"Privilégier précision, équilibre et retour en garde. Semaine allégée après le stage."],["2027-02-14T00:00:00","Dimanche","08h00","Repos","Récupération","Repos complet; activité douce facultative et mobilité légère si besoin.",null,null,null,"Surveiller sommeil, douleurs et fatigue. Semaine allégée après le stage."],["15/02/2027 – Force et puissance: Développer la force utile et sa conversion en actions explosives spécifiques.",null,null,null,null,null,null,null,null,null],["2027-02-15T00:00:00","Lundi","—","Préparation physique",null,null,null,null,null,null],["2027-02-16T00:00:00","Mardi","08h00","Technique Kumite","Technique jambes","Mawashi, ura mawashi – posture – coordination",null,null,null,"Qualité d'appuis et posture; pas de contact dur."],["2027-02-16T00:00:00","Mardi","16h00","Technique Kumite","Technique jambes","mawashi shodan yoko gueri ",null,null,null,"Adapter les techniques au règlement et au profil de l'athlète."],["2027-02-17T00:00:00","Mercredi","—","Préparation physique",null,null,null,null,null,null],["2027-02-18T00:00:00",null,null,null,null,null,null,null,null,null],["2027-02-18T00:00:00","Jeudi","16h00","Technico-tactique","Tactique & kumité","Axe – tempo – distance – situations imposées – arbitré",null,null,null,"Donner un thème tactique précis à chaque round."],["2027-02-19T00:00:00","Vendredi","08h00","Préparation physique",null,null,null,null,null,null],["2027-02-19T00:00:00","Vendredi","16h00","Technique d’application","Application technico-tactique en situation de combat","Mise en application des techniques travaillées : enchaînements attaque/contre-attaque, timing, gestion de distance, prise de décision et adaptation à l’adversaire. Situations dirigées puis opposition contrôlée.",null,null,null,"Senior : complexité et intensité adaptées. Junior : opposition contrôlée, priorité à la maîtrise technique et à la sécurité."],["2027-02-20T00:00:00","Samedi","08h00","Technique Kumite","Combinaisons et transitions","Enchaînements attaque–attaque, attaque–contre, changement de niveau/distance; précision sur cible puis partenaire.",null,null,null,"Privilégier précision, équilibre et retour en garde."],["2027-02-21T00:00:00","Dimanche","08h00","Repos","Récupération","Repos complet; activité douce facultative et mobilité légère si besoin.","—",null,"—","Surveiller sommeil, douleurs et fatigue."],["22/02/2027 – Vitesse et répétition des actions: Améliorer vitesse de réaction, accélération, changements de direction et répétition d'efforts.",null,null,null,null,null,null,null,null,null],["2027-02-22T00:00:00","Lundi","—","Préparation physique",null,null,null,null,null,null],["2027-02-23T00:00:00","Mardi","08h00","Technique Kumite","Déplacements et gestion de distance (maai)","Garde, déplacements avant/arrière/latéraux, entrée-sortie, contrôle de distance avec partenaire; déplacements réactifs au signal.",null,null,null,"Qualité d'appuis et posture; pas de contact dur."],["2027-02-23T00:00:00","Mardi","16h00","Technique Kumite","Attaques directes et précision","Kizami-zuki / gyaku-zuki et techniques de jambe adaptées; entrée, distance, cible, retour en garde; travail sur cibles puis partenaire.",null,null,null,"Adapter les techniques au règlement et au profil de l'athlète."],["2027-02-24T00:00:00",null,null,null,null,null,null,null,null,null],["2027-02-25T00:00:00","Jeudi","08h00","Technique Kumite","Défense, esquive et contre-attaque","Lecture du signal, esquive/retrait, blocage adapté, contre-attaque immédiate; exercices à choix simple puis choix du partenaire.",null,null,null,"Progression du prévisible vers l'incertain."],["2027-02-25T00:00:00","Jeudi","16h00","Technico-tactique","Timing, anticipation et feintes","Déclenchement sur ouverture, feintes simples, provoquer la réaction, attaquer sur préparation; distance et timing.",null,null,null,"Donner un thème tactique précis à chaque round."],["2027-02-26T00:00:00","Vendredi","08h00","Préparation physique",null,null,null,null,null,null],["2027-02-26T00:00:00","Vendredi","16h00","Technique d’application","Application technico-tactique en situation de combat","Mise en application des techniques travaillées : enchaînements attaque/contre-attaque, timing, gestion de distance, prise de décision et adaptation à l’adversaire. Situations dirigées puis opposition contrôlée.",null,null,null,"Senior : complexité et intensité adaptées. Junior : opposition contrôlée, priorité à la maîtrise technique et à la sécurité."],["2027-02-27T00:00:00","Samedi","08h00","Technique Kumite","Combinaisons et transitions","Enchaînements attaque–attaque, attaque–contre, changement de niveau/distance; précision sur cible puis partenaire.",null,null,null,"Privilégier précision, équilibre et retour en garde."],["2027-02-28T00:00:00","Dimanche","08h00","Repos","Récupération","Repos complet; activité douce facultative et mobilité légère si besoin.","—",null,"—","Surveiller sommeil, douleurs et fatigue."],["01/03/2027 – Endurance spécifique Kumite: Répéter des séquences intenses avec maintien de la qualité technique et décisionnelle.",null,null,null,null,null,null,null,null,null],["2027-03-01T00:00:00","Lundi","—","Préparation physique",null,null,null,null,null,null],["2027-03-02T00:00:00","Mardi","08h00","Technique Kumite","travaill sur l'absorption remise ","timing + reflexe technique de point et technique de jambe ",null,null,null,"Qualité d'appuis et posture; pas de contact dur."],["2027-03-02T00:00:00",null,null,null,null,null,null,null,null,null],["2027-03-03T00:00:00","Mercredi","—","Préparation physique",null,null,null,null,null,null],["2027-03-04T00:00:00","Jeudi","08h00","Technique Kumite","Défense, esquive et contre-attaque","Travail sur les différentes parties des combats",null,null,null,"Progression du prévisible vers l'incertain."],["2027-03-04T00:00:00","Jeudi","16h00","Technico-tactique","tactique & kumité","Travail sur les différentes parties des combats gestion de l'intensité et des stratégies adaptées à chaque phase + des combats libres( récorder )",null,null,null,"Donner un thème tactique précis à chaque round."],["2027-03-05T00:00:00","Vendredi","08h00","Préparation physique",null,null,null,null,null,null],["2027-03-05T00:00:00","Vendredi","16h00","Technique d’application","Application technico-tactique en situation de combat","combats libre recorder ",null,null,null,"Senior : complexité et intensité adaptées. Junior : opposition contrôlée, priorité à la maîtrise technique et à la sécurité."],["2027-03-06T00:00:00","Samedi","08h00","Technique Kumite","decrassage + visionnage individuelle ","seance legere ",null,null,null,"Privilégier précision, équilibre et retour en garde."],["2027-03-07T00:00:00","Dimanche","08h00","Repos","Récupération","Repos complet; activité douce facultative et mobilité légère si besoin.",null,null,null,"Surveiller sommeil, douleurs et fatigue."],["08/03/2027 – Technico-tactique: Améliorer lecture, distance, timing, feintes, déclenchement et choix tactiques.",null,null,null,null,null,null,null,null,null],["2027-03-08T00:00:00","Lundi","—","Préparation physique",null,null,null,null,null,null],["2027-03-09T00:00:00",null,null,null,null,null,null,null,null,null],["2027-03-09T00:00:00","Mardi","16h00","Technique Kumite","Répétition de techniques","Travail avec changement de l’axe et de niveau ",null,null,null,"Adapter les techniques au règlement et au profil de l'athlète."],["2027-03-10T00:00:00","Mercredi","—","Préparation physique",null,null,null,null,null,null],["2027-03-11T00:00:00","Jeudi","08h00","Technique Kumite","Défense, esquive et contre-attaquen dans un espace reduit ","Lecture du signal, esquive/retrait, blocage adapté, contre-attaque immédiate; exercices à choix simple puis choix du partenaire.",null,null,null,"Progression du prévisible vers l'incertain."],["2027-03-11T00:00:00","Jeudi","16h00","Technico-tactique","Travail sur le JOGAI","Déclenchement sur ouverture, feintes simples, provoquer la réaction, attaquer sur préparation; distance et timing.",null,null,null,"Donner un thème tactique précis à chaque round."],["2027-03-12T00:00:00","Vendredi","08h00","Préparation physique",null,null,null,null,null,null],["2027-03-12T00:00:00","Vendredi","16h00","Technique d’application","Application technico-tactique en situation de combat","Mise en application des techniques travaillées : enchaînements attaque/contre-attaque, timing, gestion de distance, prise de décision et adaptation à l’adversaire. Situations dirigées puis opposition contrôlée.",null,null,null,null],["2027-03-13T00:00:00","Samedi","08h00","Technique Kumite","Combinaisons et transitions","Enchaînements attaque–attaque, attaque–contre, changement de niveau/distance; précision sur cible puis partenaire.",null,null,null,"Privilégier précision, équilibre et retour en garde."],["2027-03-14T00:00:00","Dimanche","08h00","Repos","Récupération","Repos complet; activité douce facultative et mobilité légère si besoin.","—",null,"—","Surveiller sommeil, douleurs et fatigue."],["15/03/2027 – Opposition et rythme compétitif: Augmenter l'opposition, la prise d'information et la gestion des scénarios de combat.",null,null,null,null,null,null,null,null,null],["2027-03-15T00:00:00",null,null,null,null,null,null,null,null,null],["2027-03-16T00:00:00","Mardi","08h00","Technique Kumite","Technique de jambes","Travail sur la précision et la rapidité des techniques",null,null,null,null],["2027-03-16T00:00:00","Mardi","16h00","Technique Kumite","Attaques directes et précision","repitition des technique attaque et contre de suite ",null,null,null,"Adapter les techniques au règlement et au profil de l'athlète."],["2027-03-17T00:00:00","Mercredi","—","Préparation physique",null,null,null,null,null,null],["2027-03-18T00:00:00","Jeudi","08h00","Technique Kumite","travaille du reflex ",null,null,null,null,"Progression du prévisible vers l'incertain."],["2027-03-18T00:00:00","Jeudi","16h00","Technico-tactique","Application Combats arbitrés",null,null,null,null,"Donner un thème tactique précis à chaque round."],["2027-03-19T00:00:00","Vendredi","08h00","Préparation physique",null,null,null,null,null,null],["2027-03-19T00:00:00","Vendredi","16h00","Technique d’application","application combats arbitrés",null,null,null,null,null],["2027-03-20T00:00:00","Samedi","08h00","Technique Kumite","Combinaisons et transitions","Enchaînements attaque–attaque, attaque–contre, changement de niveau/distance; précision sur cible puis partenaire.",null,null,null,"Privilégier précision, équilibre et retour en garde."],["2027-03-21T00:00:00","Dimanche","08h00","Repos","Récupération","Repos complet; activité douce facultative et mobilité légère si besoin.","—",null,"—","Surveiller sommeil, douleurs et fatigue."],["22/03/2027 – Simulation compétition: Enchaîner des combats à thème et simulations avec arbitrage / règles adaptées.",null,null,null,null,null,null,null,null,null],["2027-03-22T00:00:00","Lundi","—","Préparation physique",null,null,null,null,null,null],["2027-03-23T00:00:00","Mardi","08h00","Technique Kumite","technique",null,null,null,null,"Qualité d'appuis et posture; pas de contact dur."],["2027-03-23T00:00:00","Mardi","16h00","Technique Kumite","Attaques directes et précision","Kizami-zuki / gyaku-zuki et techniques de jambe adaptées; entrée, distance, cible, retour en garde; travail sur cibles puis partenaire.",null,null,null,"Adapter les techniques au règlement et au profil de l'athlète."],["2027-03-24T00:00:00","Mercredi","—","Préparation physique",null,null,null,null,null,null],["2027-03-25T00:00:00","Jeudi","08h00","Technique Kumite","Défense, esquive et contre-attaque","Lecture du signal, esquive/retrait, blocage adapté, contre-attaque immédiate; exercices à choix simple puis choix du partenaire.",null,null,null,"Progression du prévisible vers l'incertain."],["2027-03-25T00:00:00","Jeudi","16h00","Technico-tactique","Timing, anticipation et feintes","Déclenchement sur ouverture, feintes simples, provoquer la réaction, attaquer sur préparation; distance et timing.",null,null,null,"Donner un thème tactique précis à chaque round."],["2027-03-26T00:00:00","Vendredi","08h00","Préparation physique",null,null,null,null,null,null],["2027-03-26T00:00:00","Vendredi","16h00","Technique d’application","combats arbitrés recorder ",null,null,null,null,null],["2027-03-27T00:00:00","Samedi","08h00","Technique Kumite","decrassage + visionnage individuelle ",null,null,null,null,"Privilégier précision, équilibre et retour en garde."],["2027-03-28T00:00:00","Dimanche","08h00","Repos","Récupération","Repos complet; activité douce facultative et mobilité légère si besoin.",null,null,null,"Surveiller sommeil, douleurs et fatigue."],["29/03/2027 – Bilan du trimestre: Réduire le volume, évaluer les progrès et préparer le bloc suivant.",null,null,null,null,null,null,null,null,null],["2027-03-29T00:00:00","Lundi","—","Préparation physique",null,null,null,null,null,null],["2027-03-30T00:00:00","Mardi","08h00","Technique Kumite",null,null,null,null,null,null],["2027-03-30T00:00:00","Mardi","16h00","Technique Kumite",null,null,null,null,null,null],["2027-03-31T00:00:00","Mercredi","—","Préparation physique",null,null,null,null,null,null]],"comps":[{"start":"2027-01-08","end":"2027-01-10","name":"Karate One Series A","place":"Tbilissi, Géorgie","cat":"senior","check":false},{"start":"2027-01-29","end":"2027-01-31","name":"Karate One Premier League","place":"Istanbul, Turquie","cat":"senior","check":false},{"start":"2027-03-12","end":"2027-03-14","name":"Karate One Premier League","place":"Rome, Italie","cat":"senior","check":false},{"start":"2027-04-16","end":"2027-04-18","name":"Karate One Series A","place":"Tarragone, Espagne","cat":"senior","check":false},{"start":"2027-05-07","end":"2027-05-09","name":"Karate One Premier League","place":"Astana, Kazakhstan","cat":"senior","check":false},{"start":"2027-06-04","end":"2027-06-06","name":"Karate One Premier League","place":"Rabat, Maroc","cat":"senior","check":false},{"start":"2027-07-23","end":"2027-07-25","name":"Karate One Series A","place":"Amman, Jordanie","cat":"senior","check":false},{"start":"2027-07-27","end":"2027-08-10","name":"Jeux Africains","place":"Égypte","cat":"senior","check":true},{"start":"2027-09-17","end":"2027-09-19","name":"Karate One Series A","place":"Salzbourg, Autriche","cat":"senior","check":false},{"start":"2027-10-08","end":"2027-10-10","name":"Championnats du Monde – Tournoi de qualification","place":"Maroc","cat":"senior","check":false},{"start":"2027-11-11","end":"2027-11-14","name":"Championnats du Monde Seniors","place":"Milan, Italie","cat":"senior","check":false},{"start":"2027-02-25","end":"2027-02-28","name":"Karate One Youth League","place":"Manille, Philippines","cat":"junior","check":false},{"start":"2027-05-20","end":"2027-05-23","name":"Karate One Youth League","place":"Égypte","cat":"junior","check":false},{"start":"2027-07-01","end":"2027-07-04","name":"Karate One Youth League","place":"Poreč, Croatie","cat":"junior","check":false},{"start":"2027-07-05","end":"2027-07-11","name":"Championnats UFAK Cadets, Juniors & U21","place":"Luanda, Angola","cat":"junior","check":false},{"start":"2027-12-09","end":"2027-12-12","name":"Karate One Youth League","place":"Venise, Italie","cat":"junior","check":false}],"stages":[{"start":"2027-02-01","end":"2027-02-07","name":"Stage 1 – Stage national Senior & Junior","place":"Tunisie","goal":"Évaluation physique, développement de la condition physique générale et travail technique."},{"start":"2027-06-07","end":"2027-06-13","name":"Stage 2 – Préparation Luanda & Jeux Africains","place":"Tunisie","goal":"Préparation physique spécifique, intensité des combats, technico-tactique et simulations de compétition."},{"start":"2027-09-10","end":"2027-09-15","name":"Stage international – Rencontre avec l'équipe nationale d'Arabie Saoudite","place":"Tunisie","goal":"Échange d'expérience, combats amicaux, opposition internationale et préparation technico-tactique."},{"start":"2027-10-20","end":"2027-10-25","name":"Stage international – Préparation Championnat du Monde Milan (avec l'Arabie Saoudite)","place":"Arabie Saoudite","goal":"Intensité compétitive, simulations de combats, stratégie."}],"athletes":[{"name":"Rayen Ghazouani","rank":26},{"name":"Anas Ben Hassen","rank":73},{"name":"Mohamed Rehimi","rank":139},{"name":"Yasine Khelifi","rank":143},{"name":"Yousef Jeridi","rank":243}],"week":[["Lundi","—","Physique","Séance physique"],["Mardi","Technique (répétition)","Technique","Deux séances techniques"],["Mercredi","Physique","—","Séance physique"],["Jeudi","Technique","Technico-tactique","Deux séances techniques"],["Vendredi","Physique","Technique d'application","Physique le matin, technique l'après-midi"],["Samedi","Technique + visionnage","—","Une séance technique le matin"],["Dimanche","Repos","—","Récupération"]]};
+
+/* ---------- Utilitaires de dates ---------- */
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const parseYmd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (s, n) => { const d = parseYmd(s); d.setDate(d.getDate() + n); return ymd(d); };
+const diffDays = (a, b) => Math.round((parseYmd(b) - parseYmd(a)) / 86400000);
+const fmt = (s, opts) => parseYmd(s).toLocaleDateString('fr-FR', opts);
+const fmtLong = s => fmt(s, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const fmtShort = s => fmt(s, { weekday: 'short', day: 'numeric', month: 'short' });
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// Date du jour (modifiable avec ?date=AAAA-MM-JJ pour tester)
+const qsDate = new URLSearchParams(location.search).get('date');
+const TODAY = /^\d{4}-\d{2}-\d{2}$/.test(qsDate || '') ? qsDate : ymd(new Date());
+
+function toYmd(v) {
+  if (v instanceof Date) return ymd(v);
+  if (typeof v === 'number' && v > 30000 && v < 80000) {           // numéro de série Excel
+    return new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000).toISOString().slice(0, 10);
+  }
+  if (typeof v === 'string') {
+    let m = v.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return m[0];
+    m = v.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if (m) return `${m[3]}-${pad(m[2])}-${pad(m[1])}`;
+  }
+  return null;
+}
+const clean = v => {
+  if (v == null) return '';
+  const s = String(v).replace(/\s+/g, ' ').trim();
+  return /^[—–-]$/.test(s) ? '' : s;
+};
+
+/* ---------- Lecture du programme (même logique pour le fichier intégré et les imports) ---------- */
+function category(type) {
+  const t = (type || '').toLowerCase();
+  if (!t) return 'apreciser';
+  if (/repos|récup/.test(t)) return 'repos';
+  if (/^stage/.test(t)) return 'stage';
+  if (/physique/.test(t)) return 'physique';
+  if (/technico|tactique/.test(t)) return 'tactique';
+  if (/application/.test(t)) return 'application';
+  return 'technique';
+}
+const CAT_LABEL = { physique: 'Physique', technique: 'Technique', tactique: 'Technico-tactique', application: 'Application', stage: 'Stage', repos: 'Repos', apreciser: 'À préciser' };
+
+function parseProgramme(rows) {
+  const sessions = [], weeks = [];
+  for (const r of rows) {
+    if (!Array.isArray(r)) continue;
+    const a = r[0];
+    if (typeof a === 'string') {
+      const m = a.match(/^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})\s*[–—-]\s*([\s\S]+)$/);
+      if (m) {
+        const rest = m[4], i = rest.indexOf(':');
+        weeks.push({ start: `${m[3]}-${pad(m[2])}-${pad(m[1])}`, title: clean(i >= 0 ? rest.slice(0, i) : rest), desc: clean(i >= 0 ? rest.slice(i + 1) : '') });
+        continue;
+      }
+    }
+    const date = toYmd(a);
+    if (!date) continue;
+    const [day, time, type, obj, content, vol, rpe, recup, notes] = r.slice(1, 10).map(clean);
+    if (!day && !time && !type && !obj && !content) continue;      // ligne vide (date seule)
+    const tm = time.match(/(\d{1,2})\s*[hH:]\s*(\d{2})?/);
+    const t = tm ? pad(tm[1]) + ':' + (tm[2] || '00') : '';
+    sessions.push({ date, time: t, type, cat: category(type), obj, content, vol, rpe, recup, notes });
+  }
+  return { sessions, weeks };
+}
+
+/* ---------- Imports enregistrés sur le téléphone ---------- */
+const LS_IMPORTS = 'kumite2027.imports', LS_SETTINGS = 'kumite2027.settings';
+const loadImports = () => { try { return JSON.parse(localStorage.getItem(LS_IMPORTS)) || []; } catch { return []; } };
+const saveImports = list => localStorage.setItem(LS_IMPORTS, JSON.stringify(list));
+
+let MODEL;
+function buildModel() {
+  let { sessions, weeks } = parseProgramme(DATA.programme);
+  for (const imp of loadImports()) {
+    const p = parseProgramme(imp.rows);
+    const dates = new Set(p.sessions.map(s => s.date));
+    sessions = sessions.filter(s => !dates.has(s.date)).concat(p.sessions);
+    const starts = new Set(p.weeks.map(w => w.start));
+    weeks = weeks.filter(w => !starts.has(w.start)).concat(p.weeks);
+  }
+  sessions.sort((x, y) => (x.date + (x.time || '00:00')).localeCompare(y.date + (y.time || '00:00')));
+  weeks.sort((x, y) => x.start.localeCompare(y.start));
+  const byDate = {};
+  sessions.forEach(s => (byDate[s.date] ||= []).push(s));
+  const comps = DATA.comps.map(c => ({ ...c, kind: 'comp' }));
+  const stages = DATA.stages.map(s => ({ ...s, kind: 'stage', cat: 'stage' }));
+  MODEL = { sessions, weeks, byDate, comps, stages,
+    first: sessions[0]?.date, last: sessions[sessions.length - 1]?.date };
+}
+const weekOf = d => MODEL.weeks.filter(w => w.start <= d && d < addDays(w.start, 7)).pop();
+const eventsOn = (list, d) => list.filter(e => e.start <= d && d <= e.end);
+
+/* ---------- Rendu : carte de séance ---------- */
+function sessionCard(s) {
+  const extra = [s.vol && `Volume : ${esc(s.vol)}`, s.rpe && `Intensité (RPE) : ${esc(s.rpe)}`, s.recup && `Récupération : ${esc(s.recup)}`].filter(Boolean);
+  const hasDetail = s.obj || s.content;
+  return `<article class="card session" style="--cat:var(--c-${s.cat})">
+    <div class="head">
+      ${s.time ? `<span class="time">${s.time.replace(':', 'h')}</span>` : `<span class="time none">Horaire non précisé</span>`}
+      <span class="spacer"></span><span class="tag">${CAT_LABEL[s.cat]}</span>
+    </div>
+    <div class="type">${esc(s.type || 'Séance à préciser')}</div>
+    ${s.obj ? `<div class="obj">${esc(s.obj)}</div>` : ''}
+    ${s.content ? `<div class="content">${esc(s.content)}</div>` : ''}
+    ${!hasDetail && s.cat !== 'physique' && s.cat !== 'repos' ? `<div class="todo">Contenu non renseigné dans le programme.</div>` : ''}
+    ${extra.length ? `<div class="small muted">${extra.join(' · ')}</div>` : ''}
+    ${s.notes ? `<div class="notes"><b>Suivi :</b> ${esc(s.notes)}</div>` : ''}
+  </article>`;
+}
+function dayBanners(d) {
+  let h = '';
+  for (const st of eventsOn(MODEL.stages, d)) h += `<div class="banner stage"><b>🥋 ${esc(st.name)}</b>${esc(st.place)} · jour ${diffDays(st.start, d) + 1} sur ${diffDays(st.start, st.end) + 1}</div>`;
+  for (const c of eventsOn(MODEL.comps, d)) h += `<div class="banner comp"><b>🏆 ${esc(c.name)} — ${esc(c.place)}</b>${c.cat === 'senior' ? 'Seniors' : 'Juniors'} · ${rangeText(c.start, c.end)}</div>`;
+  const w = weekOf(d);
+  if (w) h += `<div class="banner week"><b>Semaine du ${fmt(w.start, { day: 'numeric', month: 'long' })} · ${esc(w.title)}</b>${esc(w.desc)}</div>`;
+  return h;
+}
+function daySessions(d) {
+  const list = MODEL.byDate[d] || [];
+  return list.length ? list.map(sessionCard).join('') : '';
+}
+function countdown(d) {
+  const n = diffDays(TODAY, d);
+  if (n === 0) return "Aujourd'hui";
+  if (n === 1) return 'Demain';
+  if (n > 0) return `J-${n}`;
+  return 'Passé';
+}
+function rangeText(a, b) {
+  if (a === b) return fmt(a, { day: 'numeric', month: 'long' });
+  const A = parseYmd(a), B = parseYmd(b);
+  if (A.getMonth() === B.getMonth()) return `${A.getDate()}–${B.getDate()} ${fmt(b, { month: 'long' })}`;
+  return `${fmt(a, { day: 'numeric', month: 'short' })} – ${fmt(b, { day: 'numeric', month: 'short' })}`;
+}
+
+/* ---------- Vue : Aujourd'hui ---------- */
+let viewDay = TODAY;
+function nextSessionAfter(d, includeSame) {
+  return MODEL.sessions.find(s => (includeSame ? s.date >= d : s.date > d) && s.cat !== 'repos');
+}
+function renderToday() {
+  const el = document.getElementById('v-today');
+  const d = viewDay;
+  const sessions = daySessions(d);
+  const isToday = d === TODAY;
+  let body = dayBanners(d);
+  if (sessions) body += sessions;
+  else {
+    let msg = 'Pas de séance prévue ce jour.';
+    if (MODEL.first && d < MODEL.first) msg = `Le programme commence le ${fmtLong(MODEL.first)}.`;
+    else if (MODEL.last && d > MODEL.last) msg = `Le programme chargé s'arrête le ${fmtLong(MODEL.last)}. Importez le programme suivant dans l'onglet Rappels.`;
+    const nx = nextSessionAfter(d, false);
+    body += `<div class="card empty"><div class="big">🧘</div><div>${esc(msg)}</div>
+      ${nx ? `<p><button class="btn" data-goto="${nx.date}">Voir la prochaine séance (${fmtShort(nx.date)})</button></p>` : ''}</div>`;
+  }
+
+  // À venir
+  const upcomingSess = MODEL.sessions.filter(s => s.cat !== 'repos' && (s.date > TODAY)).slice(0, 1)[0];
+  const allEvents = [...MODEL.comps, ...MODEL.stages].filter(e => e.end >= TODAY).sort((a, b) => a.start.localeCompare(b.start)).slice(0, 3);
+  let next = '';
+  if (upcomingSess) next += miniRow(upcomingSess.cat, `${esc(upcomingSess.type || 'Séance')}${upcomingSess.time ? ' · ' + upcomingSess.time.replace(':', 'h') : ''}`, fmtLong(upcomingSess.date), upcomingSess.date, 'Prochaine séance');
+  for (const e of allEvents) {
+    const cat = e.kind === 'stage' ? 'stage' : 'apreciser';
+    const label = e.kind === 'stage' ? 'Stage' : (e.cat === 'senior' ? 'Seniors' : 'Juniors');
+    next += miniRow(cat, `${esc(e.kind === 'stage' ? e.name : e.name + ' — ' + e.place)}`, `${label} · ${rangeText(e.start, e.end)}`, e.start, null, e.kind === 'comp');
+  }
+
+  el.innerHTML = `
+    <div class="dayhead">
+      <button class="btn icon" data-shift="-1" aria-label="Jour précédent">‹</button>
+      <div class="title"><b>${fmtLong(d)}</b><span>${isToday ? "Aujourd'hui" : `<a href="#" data-goto="${TODAY}">Revenir à aujourd'hui</a>`}</span></div>
+      <button class="btn icon" data-shift="1" aria-label="Jour suivant">›</button>
+    </div>
+    ${body}
+    ${next ? `<h3>À venir</h3><div class="card">${next}</div>` : ''}`;
+}
+function miniRow(cat, title, when, date, kicker, gold) {
+  const n = diffDays(TODAY, date);
+  return `<div class="mini" style="--cat:${gold ? 'var(--gold)' : `var(--c-${cat})`}">
+    <span class="dot"></span>
+    <div style="flex:1;min-width:0">${kicker ? `<div class="small muted">${kicker}</div>` : ''}<div style="font-weight:600">${title}</div><div class="when">${when}</div></div>
+    <div class="count">${n <= 0 ? 'En cours' : n === 1 ? 'Demain' : `${n}<small>jours</small>`}</div>
+  </div>`;
+}
+
+/* ---------- Vue : Calendrier ---------- */
+let calMonth, calSel;
+function initCal() {
+  const start = (MODEL.first && TODAY < MODEL.first) ? MODEL.first : TODAY;
+  calSel = start; const d = parseYmd(start); calMonth = new Date(d.getFullYear(), d.getMonth(), 1);
+}
+function renderCal() {
+  const el = document.getElementById('v-cal');
+  const y = calMonth.getFullYear(), m = calMonth.getMonth();
+  const first = new Date(y, m, 1);
+  const offset = (first.getDay() + 6) % 7;            // semaine commençant le lundi
+  const startD = ymd(new Date(y, m, 1 - offset));
+  let cells = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'].map(x => `<div class="dow">${x}</div>`).join('');
+  for (let i = 0; i < 42; i++) {
+    const d = addDays(startD, i), dd = parseYmd(d);
+    if (i >= 35 && dd.getMonth() !== m) break;
+    const list = MODEL.byDate[d] || [];
+    const dots = [...new Set(list.map(s => s.cat))].slice(0, 4).map(c => `<i style="--cat:var(--c-${c})"></i>`).join('');
+    const cls = ['day', dd.getMonth() !== m && 'out', d === TODAY && 'today', d === calSel && 'sel',
+      eventsOn(MODEL.stages, d).length && 'stage', eventsOn(MODEL.comps, d).length && 'comp'].filter(Boolean).join(' ');
+    cells += `<button class="${cls}" data-day="${d}" aria-label="${fmtLong(d)}, ${list.length} séance(s)"><span class="n">${dd.getDate()}</span><span class="dots">${dots}</span></button>`;
+  }
+  const legend = ['physique', 'technique', 'tactique', 'application', 'stage', 'repos'].map(c => `<span><i style="--cat:var(--c-${c})"></i>${CAT_LABEL[c]}</span>`).join('')
+    + `<span><i class="sq"></i>Compétition</span><span><i class="bg"></i>Jours de stage</span>`;
+  const sel = daySessions(calSel);
+  el.innerHTML = `
+    <div class="calhead">
+      <button class="btn icon" data-month="-1" aria-label="Mois précédent">‹</button>
+      <b>${first.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</b>
+      <button class="btn icon" data-month="1" aria-label="Mois suivant">›</button>
+    </div>
+    <div class="grid">${cells}</div>
+    <div class="legend">${legend}</div>
+    <div class="row" style="margin:10px 0 2px;flex-wrap:wrap">
+      <button class="btn" id="pdf-month">⤓ Télécharger le programme du mois (PDF)</button>
+    </div>
+    <div id="pdf-status" class="status" role="status"></div>
+    <h3 style="text-transform:none;letter-spacing:0;font-size:16px;color:var(--ink)">${fmtLong(calSel)}</h3>
+    ${dayBanners(calSel)}
+    ${sel || `<div class="card muted small">Aucune séance ce jour.</div>`}`;
+}
+
+/* ---------- Vue : Compétitions ---------- */
+let compFilter = 'all';
+function renderComp() {
+  const el = document.getElementById('v-comp');
+  let list = [...MODEL.comps, ...MODEL.stages];
+  if (compFilter === 'senior' || compFilter === 'junior') list = MODEL.comps.filter(c => c.cat === compFilter);
+  if (compFilter === 'stage') list = MODEL.stages;
+  list.sort((a, b) => a.start.localeCompare(b.start));
+  const nextIdx = list.findIndex(e => e.end >= TODAY);
+  const chips = [['all', 'Tout'], ['senior', 'Seniors'], ['junior', 'Juniors'], ['stage', 'Stages']]
+    .map(([k, l]) => `<button class="chip" data-filter="${k}" aria-pressed="${compFilter === k}">${l}</button>`).join('');
+  const items = list.map((e, i) => {
+    const past = e.end < TODAY, ongoing = e.start <= TODAY && TODAY <= e.end;
+    const D = parseYmd(e.start);
+    const badge = e.kind === 'stage' ? '<span class="badge stage">Stage</span>' : `<span class="badge ${e.cat}">${e.cat === 'senior' ? 'Senior' : 'Junior'}</span>`;
+    const n = diffDays(TODAY, e.start);
+    const right = past ? 'Terminé' : ongoing ? 'En cours' : n === 1 ? 'Demain' : `J-${n}`;
+    return `<article class="card event ${past ? 'past' : ''} ${i === nextIdx ? 'next' : ''}">
+      <div class="date"><b>${D.getDate()}</b><span>${D.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '')}</span></div>
+      <div class="body">
+        <div>${badge}${e.check ? '<span class="badge warn">Dates à vérifier</span>' : ''}</div>
+        <div class="name">${esc(e.name)}</div>
+        <div class="small muted">${esc(e.place)} · ${rangeText(e.start, e.end)}</div>
+        ${e.goal ? `<div class="small" style="margin-top:4px">${esc(e.goal)}</div>` : ''}
+      </div>
+      <div class="count">${right}</div>
+    </article>`;
+  }).join('');
+  el.innerHTML = `<h2>Compétitions &amp; stages 2027</h2><div class="chips" role="group" aria-label="Filtrer">${chips}</div>${items}`;
+}
+
+/* ---------- Vue : Équipe ---------- */
+function renderTeam() {
+  const el = document.getElementById('v-team');
+  const ath = [...DATA.athletes].sort((a, b) => a.rank - b.rank).map(a => `
+    <div class="card athlete"><div class="rank"><small>Classement</small>${a.rank}<sup style="font-size:12px">e</sup></div>
+    <div style="font-weight:700">${esc(a.name)}</div></div>`).join('');
+  const rows = DATA.week.map(([d, am, pm, obs]) => `<tr><td><b>${esc(d)}</b></td><td>${esc(am)}</td><td>${esc(pm)}</td><td class="muted">${esc(obs)}</td></tr>`).join('');
+  el.innerHTML = `<h2>Équipe</h2>
+    <h3>Athlètes ciblés</h3>${ath}
+    <h3>Semaine type</h3>
+    <div class="card" style="overflow-x:auto"><table><thead><tr><th>Jour</th><th>08h00</th><th>16h00</th><th>Observations</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+/* ---------- Vue : Rappels (agenda) + import ---------- */
+const defaultSettings = () => ({
+  from: (MODEL.first && TODAY < MODEL.first) ? MODEL.first : TODAY, to: MODEL.last || TODAY,
+  sessions: true, rest: false, senior: true, junior: true, stages: true,
+  eve: true, before: true, beforeMin: 30, duration: 90, compWeek: true
+});
+let SETTINGS;
+function loadSettings() {
+  let s = {}; try { s = JSON.parse(localStorage.getItem(LS_SETTINGS)) || {}; } catch {}
+  delete s.from; delete s.to;          // la période suit toujours le programme chargé
+  SETTINGS = { ...defaultSettings(), ...s };
+}
+const saveSettings = () => { const { from, to, ...prefs } = SETTINGS; localStorage.setItem(LS_SETTINGS, JSON.stringify(prefs)); };
+
+function renderSet() {
+  const el = document.getElementById('v-set');
+  const S = SETTINGS;
+  const ck = (k, label) => `<label class="opt"><input type="checkbox" data-set="${k}" ${S[k] ? 'checked' : ''}>${label}</label>`;
+  const imps = loadImports();
+  el.innerHTML = `<h2>Rappels</h2>
+  <div class="card">
+    <p style="margin-top:0">Ajoutez les séances dans l'agenda de votre téléphone. Vous recevrez les notifications habituelles du téléphone, même quand cette application est fermée.</p>
+    <div class="row" style="gap:12px">
+      <label class="field"><span>Du</span><input type="date" data-set="from" value="${S.from}"></label>
+      <label class="field"><span>Au</span><input type="date" data-set="to" value="${S.to}"></label>
+    </div>
+    <h3>À ajouter</h3>
+    ${ck('sessions', 'Séances d\'entraînement')}
+    ${ck('rest', 'Jours de repos')}
+    ${ck('senior', 'Compétitions seniors')}
+    ${ck('junior', 'Compétitions juniors')}
+    ${ck('stages', 'Stages')}
+    <h3>Alertes</h3>
+    ${ck('eve', 'La veille à 20h00')}
+    <div class="row">${ck('before', 'Avant la séance :')}
+      <select data-set="beforeMin" aria-label="Délai avant la séance" style="border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:6px">
+        ${[15, 30, 60, 120].map(n => `<option value="${n}" ${+S.beforeMin === n ? 'selected' : ''}>${n < 60 ? n + ' min' : n / 60 + ' h'}</option>`).join('')}
+      </select></div>
+    ${ck('compWeek', 'Compétitions et stages : 7 jours avant')}
+    <label class="field" style="margin-top:8px;max-width:220px"><span>Durée d'une séance dans l'agenda</span>
+      <select data-set="duration">${[60, 90, 120].map(n => `<option value="${n}" ${+S.duration === n ? 'selected' : ''}>${n === 90 ? '1h30' : n / 60 + 'h'}</option>`).join('')}</select></label>
+    <p><button class="btn primary" id="dl-ics">Télécharger le fichier agenda (.ics)</button></p>
+    <div id="ics-status" class="status" role="status"></div>
+    <details><summary>Comment l'ajouter à mon agenda ?</summary>
+      <ul class="help">
+        <li><b>iPhone :</b> ouvrez cette page dans <b>Safari</b>, touchez le bouton ci-dessus puis « Ajouter tout ». Conseil : créez d'abord un calendrier « Karaté » pour pouvoir tout supprimer d'un coup plus tard.</li>
+        <li><b>Android (Samsung, etc.) :</b> ouvrez le fichier téléchargé, puis choisissez votre application Calendrier.</li>
+        <li><b>Google Agenda :</b> sur un ordinateur, allez sur calendar.google.com → Paramètres → Importer et exporter → importez le fichier. Les séances apparaissent ensuite sur le téléphone.</li>
+        <li>Les séances sans horaire dans le programme (souvent la préparation physique) sont ajoutées « toute la journée », avec seulement l'alerte de la veille.</li>
+        <li>Après une mise à jour du programme, supprimez l'ancien calendrier avant de réimporter, pour éviter les doublons.</li>
+      </ul></details>
+  </div>
+
+  <h2 style="margin-top:28px">Mettre à jour le programme</h2>
+  <div class="card">
+    <p style="margin-top:0">Programme chargé : du <b>${MODEL.first ? fmtLong(MODEL.first) : '—'}</b> au <b>${MODEL.last ? fmtLong(MODEL.last) : '—'}</b> (${MODEL.sessions.length} séances).</p>
+    <p class="help">Pour le trimestre suivant, importez le nouveau fichier Excel. Il doit garder les mêmes colonnes : <i>Date · Jour · Horaire · Type · Objectif · Contenu détaillé · Volume · Intensité · Récupération · Adaptation / suivi</i>, et les lignes de semaine sous la forme « 05/04/2027 – Thème : description ». Les jours importés remplacent ceux déjà présents.</p>
+    <input type="file" id="xlsx" accept=".xlsx,.xls" hidden>
+    <button class="btn primary" id="pick-xlsx">Importer un fichier Excel</button>
+    <div id="imp-status" class="status" role="status"></div>
+    ${imps.length ? `<h3>Fichiers importés</h3>${imps.map((x, i) => `<div class="row small" style="padding:6px 0"><span style="flex:1">${esc(x.name)} <span class="muted">· ${x.count} séances · ${new Date(x.at).toLocaleDateString('fr-FR')}</span></span><button class="btn" data-rm-import="${i}">Retirer</button></div>`).join('')}` : ''}
+    <p class="help small" style="margin-bottom:0">L'import se fait sur ce téléphone uniquement et demande une connexion internet le temps de lire le fichier.</p>
+  </div>
+
+  <h2 style="margin-top:28px">Installer l'application</h2>
+  <div class="card help">
+    <button class="btn primary" id="install" hidden>Installer sur ce téléphone</button>
+    <ul>
+      <li><b>iPhone :</b> dans Safari, bouton Partager → « Sur l'écran d'accueil ».</li>
+      <li><b>Android :</b> dans Chrome, menu ⋮ → « Installer l'application » ou « Ajouter à l'écran d'accueil ».</li>
+    </ul>
+    Une fois installée, l'application fonctionne aussi sans internet.
+  </div>`;
+}
+
+/* ---------- Génération du fichier .ics ---------- */
+const TZ_OFFSET_H = 1;   // Tunisie : UTC+1 toute l'année
+function icsEsc(s) { return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
+function fold(line) {                 // lignes ≤ 75 octets (RFC 5545), sans couper un caractère
+  const enc = new TextEncoder(); let out = '', cur = '', bytes = 0;
+  for (const ch of line) {
+    const b = enc.encode(ch).length;
+    if (bytes + b > 73) { out += cur + '\r\n '; cur = ''; bytes = 1; }
+    cur += ch; bytes += b;
+  }
+  return out + cur;
+}
+function utcStamp(date, time, addMin = 0) {
+  const [y, m, d] = date.split('-').map(Number), [hh, mm] = time.split(':').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d, hh - TZ_OFFSET_H, mm + addMin));
+  return t.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+}
+const dateStamp = d => d.replace(/-/g, '');
+function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
+function alarm(trigger, text) { return ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEsc(text)}`, `TRIGGER:${trigger}`, 'END:VALARM']; }
+function minutesToDur(min) { const h = Math.floor(min / 60), m = min % 60; return (h || m) ? `-PT${h ? h + 'H' : ''}${m ? m + 'M' : ''}` : '-PT0M'; }
+
+function buildIcs() {
+  const S = SETTINGS, now = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Programme Kumite 2027//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Karaté – Programme 2027', 'X-WR-TIMEZONE:Africa/Tunis'];
+  let n = 0;
+  if (S.sessions) for (const s of MODEL.sessions) {
+    if (s.date < S.from || s.date > S.to) continue;
+    if (s.cat === 'repos' && !S.rest) continue;
+    const title = `🥋 ${s.type || 'Séance'}${s.obj ? ' – ' + s.obj : ''}`;
+    const desc = [s.obj && 'Objectif : ' + s.obj, s.content && 'Contenu : ' + s.content, s.notes && 'Suivi : ' + s.notes, weekOf(s.date) && 'Thème de la semaine : ' + weekOf(s.date).title].filter(Boolean).join('\n');
+    L.push('BEGIN:VEVENT', `UID:s-${s.date}-${s.time || 'jour'}-${hash(s.type + s.obj)}@kumite2027`, `DTSTAMP:${now}`);
+    if (s.time) {
+      L.push(`DTSTART:${utcStamp(s.date, s.time)}`, `DTEND:${utcStamp(s.date, s.time, +S.duration)}`);
+      const [hh, mm] = s.time.split(':').map(Number);
+      if (S.eve) L.push(...alarm(minutesToDur(hh * 60 + mm + 4 * 60), 'Demain : ' + title));   // veille 20h00
+      if (S.before) L.push(...alarm(minutesToDur(+S.beforeMin), title));
+    } else {
+      L.push(`DTSTART;VALUE=DATE:${dateStamp(s.date)}`, `DTEND;VALUE=DATE:${dateStamp(addDays(s.date, 1))}`, 'TRANSP:TRANSPARENT');
+      if (S.eve) L.push(...alarm('-PT4H', 'Demain : ' + title));
+    }
+    L.push(`SUMMARY:${icsEsc(title)}`, `DESCRIPTION:${icsEsc(desc)}`, `CATEGORIES:${icsEsc(CAT_LABEL[s.cat])}`, 'END:VEVENT');
+    n++;
+  }
+  const evs = [...MODEL.comps.filter(c => (c.cat === 'senior' && S.senior) || (c.cat === 'junior' && S.junior)), ...(S.stages ? MODEL.stages : [])];
+  for (const e of evs) {
+    if (e.end < S.from || e.start > S.to) continue;
+    const title = e.kind === 'stage' ? `🥋 ${e.name}` : `🏆 ${e.name} – ${e.place} (${e.cat === 'senior' ? 'Seniors' : 'Juniors'})`;
+    L.push('BEGIN:VEVENT', `UID:e-${e.start}-${hash(e.name + e.place)}@kumite2027`, `DTSTAMP:${now}`,
+      `DTSTART;VALUE=DATE:${dateStamp(e.start)}`, `DTEND;VALUE=DATE:${dateStamp(addDays(e.end, 1))}`, 'TRANSP:TRANSPARENT',
+      `SUMMARY:${icsEsc(title)}`, `LOCATION:${icsEsc(e.place)}`, `DESCRIPTION:${icsEsc((e.goal || '') + (e.check ? '\nDates à vérifier.' : ''))}`);
+    if (S.compWeek) L.push(...alarm('-P7D', 'Dans 7 jours : ' + title));
+    if (S.eve) L.push(...alarm('-PT4H', 'Demain : ' + title));
+    L.push('END:VEVENT'); n++;
+  }
+  L.push('END:VCALENDAR');
+  return { text: L.map(fold).join('\r\n') + '\r\n', count: n };
+}
+function downloadIcs() {
+  const st = document.getElementById('ics-status');
+  if (SETTINGS.from > SETTINGS.to) { st.className = 'status err'; st.textContent = 'La date de début est après la date de fin.'; return; }
+  const { text, count } = buildIcs();
+  if (!count) { st.className = 'status err'; st.textContent = 'Aucun événement dans cette période avec ces choix.'; return; }
+  const blob = new Blob([text], { type: 'text/calendar;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `karate-programme-${SETTINGS.from}-au-${SETTINGS.to}.ics`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  st.className = 'status ok'; st.textContent = `${count} événements ajoutés au fichier. Ouvrez-le pour les mettre dans votre agenda.`;
+}
+
+/* ---------- Export PDF d'un mois ---------- */
+const CAT_RGB = { physique: [217, 98, 43], technique: [47, 111, 219], tactique: [122, 79, 208], application: [14, 143, 126], stage: [179, 18, 46], repos: [138, 143, 152], apreciser: [169, 173, 180] };
+async function loadPdfLibs() {
+  if (!window.jspdf) await loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js');
+  if (!window.jspdf.jsPDF.API.autoTable) await loadScript('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js');
+  return window.jspdf.jsPDF;
+}
+// Les polices de base du PDF ne connaissent pas les émojis ni certains signes : on les remplace.
+const pdfText = s => String(s || '').replace(/[’‘]/g, "'").replace(/[“”«»]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...').replace(/[^\x00-\xFF]/g, '');
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+async function exportMonthPdf(y, m, statusEl) {
+  const from = ymd(new Date(y, m, 1)), to = ymd(new Date(y, m + 1, 0));
+  const monthName = cap(new Date(y, m, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }));
+  const sessions = MODEL.sessions.filter(s => s.date >= from && s.date <= to);
+  const events = [...MODEL.comps, ...MODEL.stages].filter(e => e.end >= from && e.start <= to).sort((a, b) => a.start.localeCompare(b.start));
+  if (!sessions.length && !events.length) { statusEl.className = 'status err'; statusEl.textContent = `Rien de prévu en ${monthName.toLowerCase()}.`; return; }
+  statusEl.className = 'status'; statusEl.textContent = 'Création du PDF…';
+  let JsPDF;
+  try { JsPDF = await loadPdfLibs(); }
+  catch { statusEl.className = 'status err'; statusEl.textContent = 'Le PDF demande une connexion internet la première fois. Réessayez une fois connecté.'; return; }
+
+  const doc = new JsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const W = doc.internal.pageSize.getWidth();
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(17); doc.setTextColor(179, 18, 46);
+  doc.text(pdfText(`Programme Kumite 2027 - ${monthName}`), 14, 16);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(110);
+  doc.text(pdfText(`Équipe nationale · Senior & Junior · ${sessions.length} séances · édité le ${new Date().toLocaleDateString('fr-FR')}`), 14, 22);
+  let y0 = 28;
+
+  if (events.length) {
+    doc.autoTable({
+      startY: y0, margin: { left: 14, right: 14 }, theme: 'plain',
+      head: [['Compétitions et stages du mois', 'Dates', 'Lieu']],
+      body: events.map(e => [pdfText((e.kind === 'stage' ? '' : (e.cat === 'senior' ? 'Seniors - ' : 'Juniors - ')) + e.name + (e.check ? ' (dates à vérifier)' : '')), pdfText(rangeText(e.start, e.end)), pdfText(e.place)]),
+      styles: { fontSize: 9, cellPadding: 1.6 }, headStyles: { fontStyle: 'bold', textColor: [183, 121, 31] },
+      columnStyles: { 1: { cellWidth: 45 }, 2: { cellWidth: 60 } },
+    });
+    y0 = doc.lastAutoTable.finalY + 5;
+  }
+
+  const body = []; let lastWeek = null, lastDate = null;
+  for (const s of sessions) {
+    const w = weekOf(s.date);
+    const key = w ? w.start : addDays(s.date, -((parseYmd(s.date).getDay() + 6) % 7));
+    if (key !== lastWeek) {
+      lastWeek = key; lastDate = null;
+      const label = w ? `Semaine du ${fmt(w.start, { day: 'numeric', month: 'long' })} - ${w.title}${w.desc ? ' : ' + w.desc : ''}` : `Semaine du ${fmt(key, { day: 'numeric', month: 'long' })}`;
+      body.push([{ content: pdfText(label), colSpan: 6, styles: { fontStyle: 'bold', fillColor: [238, 236, 231], textColor: [27, 28, 31] } }]);
+    }
+    const dateCell = s.date !== lastDate ? pdfText(cap(fmt(s.date, { weekday: 'short', day: 'numeric', month: 'short' }))) : '';
+    lastDate = s.date;
+    const row = [dateCell, s.time ? s.time.replace(':', 'h') : '-', pdfText(s.type || 'À préciser'), pdfText(s.obj), pdfText(s.content), pdfText(s.notes)];
+    row.cat = s.cat;
+    body.push(row);
+  }
+  if (body.length) doc.autoTable({
+    startY: y0, margin: { left: 14, right: 14, bottom: 14 },
+    head: [['Date', 'Heure', 'Type', 'Objectif', 'Contenu', 'Suivi']], body,
+    theme: 'grid', styles: { fontSize: 8.2, cellPadding: 1.8, valign: 'top', lineColor: [220, 218, 213], lineWidth: 0.2, overflow: 'linebreak' },
+    headStyles: { fillColor: [179, 18, 46], textColor: 255, fontStyle: 'bold' },
+    columnStyles: { 0: { cellWidth: 24, fontStyle: 'bold' }, 1: { cellWidth: 14 }, 2: { cellWidth: 38, fontStyle: 'bold' }, 3: { cellWidth: 52 }, 4: { cellWidth: 'auto' }, 5: { cellWidth: 58, textColor: [95, 99, 106] } },
+    didParseCell: h => { if (h.section === 'body' && h.column.index === 2 && h.row.raw.cat) h.cell.styles.cellPadding = { top: 1.8, right: 1.8, bottom: 1.8, left: 3.6 }; },
+    didDrawCell: h => {
+      const cat = h.row.raw && h.row.raw.cat;
+      if (h.section === 'body' && h.column.index === 2 && cat) { doc.setFillColor(...CAT_RGB[cat]); doc.rect(h.cell.x + 0.4, h.cell.y + 0.4, 1.3, h.cell.height - 0.8, 'F'); }
+    },
+  });
+  const pages = doc.getNumberOfPages();
+  for (let i = 1; i <= pages; i++) {
+    doc.setPage(i); doc.setFontSize(8); doc.setTextColor(140);
+    doc.text(`Page ${i} / ${pages}`, W - 14, doc.internal.pageSize.getHeight() - 7, { align: 'right' });
+    doc.text(pdfText(`Programme Kumite 2027 - ${monthName}`), 14, doc.internal.pageSize.getHeight() - 7);
+  }
+  const slug = monthName.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, '-');
+  doc.save(`Programme-Kumite-${slug}.pdf`);
+  statusEl.className = 'status ok'; statusEl.textContent = `PDF de ${monthName.toLowerCase()} téléchargé.`;
+  return doc;
+}
+
+/* ---------- Import Excel ---------- */
+function loadScript(src) {
+  return new Promise((ok, ko) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = ok; s.onerror = () => { s.remove(); ko(new Error('net')); };
+    document.head.appendChild(s);
+  });
+}
+async function loadSheetJs() {
+  if (!window.XLSX) await loadScript('https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js');
+  return window.XLSX;
+}
+async function importFile(file) {
+  const st = document.getElementById('imp-status');
+  st.className = 'status'; st.textContent = 'Lecture du fichier…';
+  try {
+    const XLSX = await loadSheetJs();
+    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+    let rows = [];
+    for (const name of wb.SheetNames) rows = rows.concat(XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: null }));
+    rows = rows.map(r => r.slice(0, 10));
+    const p = parseProgramme(rows);
+    if (!p.sessions.length) throw new Error('vide');
+    const dates = p.sessions.map(s => s.date).sort();
+    const list = loadImports(); list.push({ name: file.name, at: Date.now(), count: p.sessions.length, rows });
+    saveImports(list);
+    buildModel();
+    const d = defaultSettings(); SETTINGS.from = d.from; SETTINGS.to = d.to;   // période = nouveau programme
+    renderAll();
+    const st2 = document.getElementById('imp-status');
+    st2.className = 'status ok';
+    st2.textContent = `${p.sessions.length} séances importées, du ${fmtLong(dates[0])} au ${fmtLong(dates[dates.length - 1])}.`;
+  } catch (e) {
+    st.className = 'status err';
+    st.textContent = e.message === 'net' ? "Impossible de lire le fichier sans connexion internet. Réessayez une fois connecté."
+      : e.message === 'vide' ? "Aucune séance trouvée. Vérifiez que le fichier garde les mêmes colonnes que le programme janvier–mars."
+      : "Ce fichier n'a pas pu être lu.";
+  }
+}
+
+/* ---------- Navigation & événements ---------- */
+let currentView = 'today';
+function renderAll() { renderToday(); renderCal(); renderComp(); renderTeam(); renderSet(); }
+function show(view) {
+  currentView = view;
+  document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', t.dataset.view === view));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'v-' + view));
+  window.scrollTo(0, 0);
+}
+document.querySelector('nav.tabs').addEventListener('click', e => { const t = e.target.closest('.tab'); if (t) show(t.dataset.view); });
+document.querySelector('main').addEventListener('click', e => {
+  const t = e.target.closest('[data-shift],[data-goto],[data-month],[data-day],[data-filter],[data-rm-import],#dl-ics,#pick-xlsx,#install,#pdf-month');
+  if (!t) return;
+  if (t.dataset.shift) { viewDay = addDays(viewDay, +t.dataset.shift); renderToday(); }
+  else if (t.dataset.goto) { e.preventDefault(); viewDay = t.dataset.goto; renderToday(); show('today'); }
+  else if (t.dataset.month) { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + +t.dataset.month, 1); renderCal(); }
+  else if (t.dataset.day) {
+    calSel = t.dataset.day; const d = parseYmd(calSel);
+    if (d.getMonth() !== calMonth.getMonth()) calMonth = new Date(d.getFullYear(), d.getMonth(), 1);
+    renderCal();
+  }
+  else if (t.dataset.filter) { compFilter = t.dataset.filter; renderComp(); }
+  else if (t.dataset.rmImport !== undefined) {
+    if (!confirm('Retirer ce fichier importé ? Les jours qu\'il contenait reviendront au programme d\'origine.')) return;
+    const list = loadImports(); list.splice(+t.dataset.rmImport, 1); saveImports(list); buildModel(); renderAll();
+  }
+  else if (t.id === 'dl-ics') downloadIcs();
+  else if (t.id === 'pdf-month') {
+    t.disabled = true;
+    exportMonthPdf(calMonth.getFullYear(), calMonth.getMonth(), document.getElementById('pdf-status')).finally(() => { t.disabled = false; });
+  }
+  else if (t.id === 'pick-xlsx') document.getElementById('xlsx').click();
+  else if (t.id === 'install' && deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; t.hidden = true; }
+});
+document.querySelector('main').addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'xlsx' && t.files[0]) { importFile(t.files[0]); t.value = ''; return; }
+  const k = t.dataset.set; if (!k) return;
+  SETTINGS[k] = t.type === 'checkbox' ? t.checked : t.value;
+  saveSettings();
+});
+// Balayage gauche/droite sur l'onglet Aujourd'hui pour changer de jour
+let tx = null;
+document.getElementById('v-today').addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
+document.getElementById('v-today').addEventListener('touchend', e => {
+  if (tx == null) return; const dx = e.changedTouches[0].clientX - tx; tx = null;
+  if (Math.abs(dx) > 70) { viewDay = addDays(viewDay, dx < 0 ? 1 : -1); renderToday(); }
+});
+
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); deferredPrompt = e;
+  const b = document.getElementById('install'); if (b) b.hidden = false;
+});
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+buildModel(); initCal(); loadSettings(); renderAll();
+</script>
+</body>
+</html>
