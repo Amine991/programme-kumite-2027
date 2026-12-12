@@ -1,5 +1,5 @@
 // Cache hors-ligne. La version change à chaque mise à jour de l'application.
-const CACHE = 'kumite2027-c2cbd03c41';
+const CACHE = 'kumite2027-23456d4659';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-512-maskable.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
@@ -7,9 +7,13 @@ self.addEventListener('activate', e => {
   self.clients.claim();
 });
 // Réseau d'abord (pour recevoir les mises à jour), cache si hors-ligne.
+// Une seule entrée de cache par fichier (sans les paramètres d'URL). programme.json = programme publié par l'entraîneur.
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  const key = url.origin + url.pathname;
   e.respondWith(fetch(e.request).then(r => {
-    const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r;
-  }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('index.html'))));
+    if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(key, copy)); }
+    return r;
+  }).catch(() => caches.match(key).then(r => r || (url.pathname.endsWith('.json') ? Response.error() : caches.match('index.html')))));
 });
