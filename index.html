@@ -319,16 +319,43 @@ const LS_IMPORTS = 'kumite2027.imports', LS_SETTINGS = 'kumite2027.settings';
 const loadImports = () => { try { return JSON.parse(localStorage.getItem(LS_IMPORTS)) || []; } catch { return []; } };
 const saveImports = list => localStorage.setItem(LS_IMPORTS, JSON.stringify(list));
 
+/* ---------- Programme publié pour tous (fichier programme.json du dépôt GitHub) ---------- */
+const LS_SHARED = 'kumite2027.shared', LS_TOKEN = 'kumite2027.ghtoken';
+const GH = { owner: 'Amine991', repo: 'programme-kumite-2027', path: 'programme.json' };
+let SHARED = (() => { try { return JSON.parse(localStorage.getItem(LS_SHARED)) || { imports: [] }; } catch { return { imports: [] }; } })();
+function setShared(obj) {
+  SHARED = obj; localStorage.setItem(LS_SHARED, JSON.stringify(obj));
+  buildModel();
+  const d = defaultSettings(); if (SETTINGS) { SETTINGS.from = d.from; SETTINGS.to = d.to; }
+  renderAll();
+}
+// Récupère la dernière version publiée (au démarrage, puis à chaque retour sur l'application).
+async function refreshShared() {
+  try {
+    const r = await fetch('programme.json', { cache: 'no-store' });
+    if (!r.ok) return;                                   // 404 : rien n'a encore été publié
+    const j = await r.json();
+    if (!j || !Array.isArray(j.imports)) return;
+    if ((j.updatedAt || '') <= (SHARED.updatedAt || '')) return;   // pas plus récent que ce qu'on a
+    setShared(j);
+  } catch { /* hors ligne : on garde la dernière version connue */ }
+}
+
 let MODEL;
-function buildModel() {
-  let { sessions, weeks } = parseProgramme(DATA.programme);
-  for (const imp of loadImports()) {
-    const p = parseProgramme(imp.rows);
+function applyImports(sessions, weeks, list) {
+  for (const imp of list) {
+    const p = parseProgramme(imp.rows || []);
     const dates = new Set(p.sessions.map(s => s.date));
     sessions = sessions.filter(s => !dates.has(s.date)).concat(p.sessions);
     const starts = new Set(p.weeks.map(w => w.start));
     weeks = weeks.filter(w => !starts.has(w.start)).concat(p.weeks);
   }
+  return { sessions, weeks };
+}
+function buildModel() {
+  let { sessions, weeks } = parseProgramme(DATA.programme);
+  ({ sessions, weeks } = applyImports(sessions, weeks, SHARED.imports || []));   // publié pour tous
+  ({ sessions, weeks } = applyImports(sessions, weeks, loadImports()));          // ce téléphone uniquement
   sessions.sort((x, y) => (x.date + (x.time || '00:00')).localeCompare(y.date + (y.time || '00:00')));
   weeks.sort((x, y) => x.start.localeCompare(y.start));
   const byDate = {};
@@ -576,16 +603,39 @@ function renderSet() {
   <h2 style="margin-top:28px">Mettre à jour le programme</h2>
   ${!isAdmin() ? `<div class="card">
     <p style="margin-top:0">Programme chargé : du <b>${MODEL.first ? fmtLong(MODEL.first) : '—'}</b> au <b>${MODEL.last ? fmtLong(MODEL.last) : '—'}</b> (${MODEL.sessions.length} séances).</p>
+    ${SHARED.updatedAt ? `<p class="help">Dernière mise à jour par l'entraîneur : ${new Date(SHARED.updatedAt).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' })}. Elle arrive automatiquement à l'ouverture de l'application.</p>` : ''}
     <p class="help">🔒 Mode lecture : la mise à jour du programme est réservée à l'entraîneur.</p>
     <button class="btn" id="open-login">Connexion entraîneur</button>
   </div>` : `<div class="card">
     <p style="margin-top:0">Programme chargé : du <b>${MODEL.first ? fmtLong(MODEL.first) : '—'}</b> au <b>${MODEL.last ? fmtLong(MODEL.last) : '—'}</b> (${MODEL.sessions.length} séances).</p>
     <p class="help">Pour le trimestre suivant, importez le nouveau fichier Excel. Il doit garder les mêmes colonnes : <i>Date · Jour · Horaire · Type · Objectif · Contenu détaillé · Volume · Intensité · Récupération · Adaptation / suivi</i>, et les lignes de semaine sous la forme « 05/04/2027 – Thème : description ». Les jours importés remplacent ceux déjà présents.</p>
+    <p class="help">${getToken() ? '✓ La clé de publication est enregistrée : un fichier importé est <b>publié pour tout le monde</b>.' : 'Sans clé de publication, un fichier importé reste <b>sur ce téléphone seulement</b>.'}</p>
     <input type="file" id="xlsx" accept=".xlsx,.xls" hidden>
-    <button class="btn primary" id="pick-xlsx">Importer un fichier Excel</button>
+    <button class="btn primary" id="pick-xlsx">${getToken() ? 'Importer et publier un fichier Excel' : 'Importer un fichier Excel'}</button>
     <div id="imp-status" class="status" role="status"></div>
-    ${imps.length ? `<h3>Fichiers importés</h3>${imps.map((x, i) => `<div class="row small" style="padding:6px 0"><span style="flex:1">${esc(x.name)} <span class="muted">· ${x.count} séances · ${new Date(x.at).toLocaleDateString('fr-FR')}</span></span><button class="btn" data-rm-import="${i}">Retirer</button></div>`).join('')}` : ''}
-    <p class="help small" style="margin-bottom:0">L'import se fait sur ce téléphone uniquement et demande une connexion internet le temps de lire le fichier.</p>
+    ${(SHARED.imports || []).length ? `<h3>Publiés pour tout le monde</h3>${SHARED.imports.map((x, i) => `<div class="row small" style="padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1">${esc(x.name)} <span class="muted">· ${x.count} séance${x.count > 1 ? 's' : ''}${x.first ? ` · ${fmt(x.first, { day: 'numeric', month: 'short' })} → ${fmt(x.last, { day: 'numeric', month: 'short' })}` : ''}</span></span>${getToken() ? `<button class="btn" data-unpublish="${i}">Retirer</button>` : ''}</div>`).join('')}` : ''}
+    ${imps.length ? `<h3>Sur ce téléphone seulement</h3>${imps.map((x, i) => `<div class="row small" style="padding:6px 0;border-bottom:1px solid var(--line);flex-wrap:wrap"><span style="flex:1;min-width:150px">${esc(x.name)} <span class="muted">· ${x.count} séance${x.count > 1 ? 's' : ''} · ${new Date(x.at).toLocaleDateString('fr-FR')}</span></span>${getToken() ? `<button class="btn primary" data-publish="${i}">Publier pour tous</button>` : ''}<button class="btn" data-rm-import="${i}">Retirer</button></div>`).join('')}` : ''}
+  </div>
+
+  <h2 style="margin-top:28px">Clé de publication</h2>
+  <div class="card">
+    ${getToken()
+      ? `<p style="margin-top:0">✓ Clé enregistrée sur ce téléphone (se termine par <b>…${esc(getToken().slice(-4))}</b>).</p>
+         <div class="row" style="flex-wrap:wrap"><button class="btn" id="token-test">Vérifier la clé</button><button class="btn" id="token-del">Supprimer la clé</button></div>`
+      : `<p style="margin-top:0">Pour publier un programme pour tout le monde, l'application a besoin d'une clé GitHub. Il suffit de la saisir <b>une seule fois</b> sur ce téléphone.</p>
+         <label class="field"><span>Clé GitHub (commence par github_pat_)</span><input type="password" id="token-input" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+         <p><button class="btn primary" id="token-save">Vérifier et enregistrer</button></p>`}
+    <div id="token-status" class="status" role="status"></div>
+    <details><summary>Comment obtenir la clé ?</summary>
+      <ol class="help">
+        <li>Sur un ordinateur, se connecter au compte GitHub <b>${GH.owner}</b> et ouvrir <b>github.com/settings/personal-access-tokens/new</b>.</li>
+        <li>Nom : « Kumite publication ». Expiration : la plus longue proposée.</li>
+        <li><b>Repository access</b> → « Only select repositories » → <b>${GH.repo}</b>.</li>
+        <li><b>Permissions</b> → Repository permissions → <b>Contents</b> : « Read and write ». Rien d'autre.</li>
+        <li>« Generate token », copier la clé et la coller ici. GitHub ne la montre qu'une fois.</li>
+      </ol>
+      <p class="help small">Cette clé ne peut modifier que ce dépôt. Elle reste sur ce téléphone et n'est envoyée qu'à GitHub. Ne la partagez pas.</p>
+    </details>
   </div>`}
 
   <h2 style="margin-top:28px">Compte</h2>
@@ -770,33 +820,128 @@ async function loadSheetJs() {
   if (!window.XLSX) await loadScript('https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js');
   return window.XLSX;
 }
+/* ---------- Publication pour tous via l'API GitHub ---------- */
+const getToken = () => localStorage.getItem(LS_TOKEN) || '';
+const b64encodeUtf8 = s => {
+  const bytes = new TextEncoder().encode(s); let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+};
+const b64decodeUtf8 = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g, '')), c => c.charCodeAt(0)));
+class GhError extends Error { constructor(code) { super(code); this.code = code; } }
+async function gh(method, url, body, token = getToken()) {
+  let r;
+  try {
+    r = await fetch('https://api.github.com' + url, {
+      method, cache: 'no-store',
+      headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch { throw new GhError('net'); }
+  if (r.status === 401) throw new GhError('auth');
+  if (r.status === 403) throw new GhError('perm');
+  return r;
+}
+const ghMessage = e => ({
+  net: "Pas de connexion internet. Réessayez une fois connecté.",
+  auth: "La clé de publication est invalide ou a expiré. Créez-en une nouvelle et enregistrez-la ci-dessous.",
+  perm: "Cette clé n'a pas le droit d'écrire dans le dépôt (permission « Contents : Read and write » sur programme-kumite-2027).",
+  notoken: "Ajoutez d'abord la clé de publication GitHub (plus bas).",
+  conflict: "Le programme a été modifié en même temps ailleurs. Réessayez.",
+}[e && e.code] || "La publication a échoué. Réessayez dans un instant.");
+
+const contentsUrl = `/repos/${GH.owner}/${GH.repo}/contents/${GH.path}`;
+async function readRemoteShared() {           // version à jour, directement depuis GitHub (pas le cache du site)
+  const r = await gh('GET', contentsUrl + '?ref=main');
+  if (r.status === 404) return { sha: null, data: { imports: [] } };
+  if (!r.ok) throw new GhError('http');
+  const j = await r.json();
+  return { sha: j.sha, data: JSON.parse(b64decodeUtf8(j.content)) };
+}
+// Modifie la liste publiée avec `change(imports)` puis l'enregistre dans le dépôt.
+async function updateShared(change, message) {
+  if (!getToken()) throw new GhError('notoken');
+  const { sha, data } = await readRemoteShared();
+  const next = { updatedAt: new Date().toISOString(), imports: change([...(data.imports || [])]) };
+  const body = { message, content: b64encodeUtf8(JSON.stringify(next)), branch: 'main' };
+  if (sha) body.sha = sha;
+  const r = await gh('PUT', contentsUrl, body);
+  if (r.status === 409 || r.status === 422) throw new GhError('conflict');
+  if (!r.ok) throw new GhError('http');
+  setShared(next);                               // visible tout de suite sur ce téléphone
+  return next;
+}
+async function testToken(token) {
+  const r = await gh('GET', `/repos/${GH.owner}/${GH.repo}`, null, token);
+  if (r.status === 404) throw new GhError('perm');
+  if (!r.ok) throw new GhError('http');
+  const j = await r.json();
+  if (j.permissions && !j.permissions.push) throw new GhError('perm');
+}
+
+async function readExcel(file) {
+  const XLSX = await loadSheetJs();
+  const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+  let rows = [];
+  for (const name of wb.SheetNames) rows = rows.concat(XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: null }));
+  rows = rows.map(r => r.slice(0, 10));
+  const p = parseProgramme(rows);
+  if (!p.sessions.length) throw new Error('vide');
+  const dates = p.sessions.map(s => s.date).sort();
+  return { rows, count: p.sessions.length, first: dates[0], last: dates[dates.length - 1] };
+}
+function impStatus(cls, text) { const st = document.getElementById('imp-status'); if (st) { st.className = 'status ' + cls; st.textContent = text; } }
+
 async function importFile(file) {
   if (!isAdmin()) return;
-  const st = document.getElementById('imp-status');
-  st.className = 'status'; st.textContent = 'Lecture du fichier…';
-  try {
-    const XLSX = await loadSheetJs();
-    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
-    let rows = [];
-    for (const name of wb.SheetNames) rows = rows.concat(XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: null }));
-    rows = rows.map(r => r.slice(0, 10));
-    const p = parseProgramme(rows);
-    if (!p.sessions.length) throw new Error('vide');
-    const dates = p.sessions.map(s => s.date).sort();
-    const list = loadImports(); list.push({ name: file.name, at: Date.now(), count: p.sessions.length, rows });
-    saveImports(list);
-    buildModel();
-    const d = defaultSettings(); SETTINGS.from = d.from; SETTINGS.to = d.to;   // période = nouveau programme
-    renderAll();
-    const st2 = document.getElementById('imp-status');
-    st2.className = 'status ok';
-    st2.textContent = `${p.sessions.length} séances importées, du ${fmtLong(dates[0])} au ${fmtLong(dates[dates.length - 1])}.`;
-  } catch (e) {
-    st.className = 'status err';
-    st.textContent = e.message === 'net' ? "Impossible de lire le fichier sans connexion internet. Réessayez une fois connecté."
+  impStatus('', 'Lecture du fichier…');
+  let x;
+  try { x = await readExcel(file); }
+  catch (e) {
+    impStatus('err', e.message === 'net' ? "Impossible de lire le fichier sans connexion internet. Réessayez une fois connecté."
       : e.message === 'vide' ? "Aucune séance trouvée. Vérifiez que le fichier garde les mêmes colonnes que le programme janvier–mars."
-      : "Ce fichier n'a pas pu être lu.";
+      : "Ce fichier n'a pas pu être lu.");
+    return;
   }
+  const entry = { name: file.name, at: Date.now(), count: x.count, first: x.first, last: x.last, rows: x.rows };
+  const range = `${x.count} séance${x.count > 1 ? 's' : ''}, du ${fmtLong(x.first)} au ${fmtLong(x.last)}`;
+  if (getToken()) {
+    impStatus('', 'Publication pour tout le monde…');
+    try {
+      await updateShared(list => list.concat(entry), `Programme : ${file.name}`);
+      impStatus('ok', `✓ Publié pour tout le monde (${range}). Les autres téléphones le recevront d'ici 1 à 2 minutes, à la prochaine ouverture de l'application.`);
+      return;
+    } catch (e) {
+      // la publication a échoué : on garde au moins le programme sur ce téléphone
+      saveImports(loadImports().concat(entry)); buildModel(); renderAll();
+      impStatus('err', `${ghMessage(e)} Le programme est enregistré sur ce téléphone seulement : vous pourrez le publier plus tard.`);
+      return;
+    }
+  }
+  saveImports(loadImports().concat(entry));
+  buildModel(); const d = defaultSettings(); SETTINGS.from = d.from; SETTINGS.to = d.to; renderAll();
+  impStatus('ok', `Importé sur ce téléphone seulement (${range}). Pour l'envoyer à tout le monde, ajoutez la clé de publication ci-dessous puis touchez « Publier pour tous ».`);
+}
+async function publishLocal(i) {
+  const list = loadImports(), entry = list[i]; if (!entry) return;
+  impStatus('', 'Publication pour tout le monde…');
+  try {
+    list.splice(i, 1); saveImports(list);                       // retiré du local avant setShared (qui reconstruit)
+    await updateShared(l => l.concat(entry), `Programme : ${entry.name}`);
+    impStatus('ok', `✓ « ${entry.name} » est publié pour tout le monde.`);
+  } catch (e) {
+    saveImports(loadImports().concat(entry)); buildModel(); renderAll();
+    impStatus('err', ghMessage(e));
+  }
+}
+async function unpublish(i) {
+  const entry = (SHARED.imports || [])[i]; if (!entry) return;
+  if (!confirm(`Retirer « ${entry.name} » pour tout le monde ? Les jours qu'il contenait reviendront au programme précédent.`)) return;
+  impStatus('', 'Retrait en cours…');
+  try {
+    await updateShared(l => l.filter(x => !(x.at === entry.at && x.name === entry.name)), `Retrait : ${entry.name}`);
+    impStatus('ok', `« ${entry.name} » a été retiré pour tout le monde.`);
+  } catch (e) { impStatus('err', ghMessage(e)); }
 }
 
 /* ---------- Navigation & événements ---------- */
@@ -810,7 +955,7 @@ function show(view) {
 }
 document.querySelector('nav.tabs').addEventListener('click', e => { const t = e.target.closest('.tab'); if (t) show(t.dataset.view); });
 document.querySelector('main').addEventListener('click', e => {
-  const t = e.target.closest('[data-shift],[data-goto],[data-month],[data-day],[data-filter],[data-rm-import],#dl-ics,#pick-xlsx,#install,#pdf-month,#open-login,#open-login2,#logout');
+  const t = e.target.closest('[data-shift],[data-goto],[data-month],[data-day],[data-filter],[data-rm-import],[data-publish],[data-unpublish],#dl-ics,#pick-xlsx,#install,#pdf-month,#open-login,#open-login2,#logout,#token-save,#token-test,#token-del');
   if (!t) return;
   if (t.dataset.shift) { viewDay = addDays(viewDay, +t.dataset.shift); renderToday(); }
   else if (t.dataset.goto) { e.preventDefault(); viewDay = t.dataset.goto; renderToday(); show('today'); }
@@ -823,6 +968,24 @@ document.querySelector('main').addEventListener('click', e => {
   else if (t.dataset.filter) { compFilter = t.dataset.filter; renderComp(); }
   else if (t.id === 'open-login' || t.id === 'open-login2') openGate(true);
   else if (t.id === 'logout') setRole('viewer');
+  else if (t.dataset.publish !== undefined) { if (isAdmin()) publishLocal(+t.dataset.publish); }
+  else if (t.dataset.unpublish !== undefined) { if (isAdmin()) unpublish(+t.dataset.unpublish); }
+  else if (t.id === 'token-save' || t.id === 'token-test') {
+    if (!isAdmin()) return;
+    const st = document.getElementById('token-status');
+    const token = t.id === 'token-save' ? document.getElementById('token-input').value.trim() : getToken();
+    if (!token) { st.className = 'status err'; st.textContent = 'Collez la clé dans le champ.'; return; }
+    st.className = 'status'; st.textContent = 'Vérification auprès de GitHub…'; t.disabled = true;
+    testToken(token).then(() => {
+      if (t.id === 'token-save') { localStorage.setItem(LS_TOKEN, token); renderSet(); }
+      const s2 = document.getElementById('token-status');
+      s2.className = 'status ok'; s2.textContent = '✓ Clé valide : vous pouvez publier pour tout le monde.';
+    }).catch(err => { st.className = 'status err'; st.textContent = ghMessage(err); t.disabled = false; });
+  }
+  else if (t.id === 'token-del') {
+    if (!confirm('Supprimer la clé de publication de ce téléphone ?')) return;
+    localStorage.removeItem(LS_TOKEN); renderSet();
+  }
   else if (t.dataset.rmImport !== undefined) {
     if (!isAdmin()) return;
     if (!confirm('Retirer ce fichier importé ? Les jours qu\'il contenait reviendront au programme d\'origine.')) return;
@@ -878,6 +1041,8 @@ document.getElementById('login-form').addEventListener('submit', async e => {
 
 buildModel(); initCal(); loadSettings(); renderAll(); renderRole();
 if (!getRole()) openGate(false);
+refreshShared();                                   // dernière version publiée par l'entraîneur
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshShared(); });
 </script>
 </body>
 </html>
