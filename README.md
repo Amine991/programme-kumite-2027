@@ -11,6 +11,17 @@ Gratuite, sans compte, sans serveur et sans publicité.
 - **Équipe** : les athlètes ciblés avec leur classement, et la semaine type.
 - **Rappels** : crée un fichier agenda (.ics) à importer dans le calendrier du téléphone. Les alertes sonnent la veille à 20h00 et X minutes avant chaque séance, même quand l'application est fermée.
 
+## Deux modes
+
+À la première ouverture, l'application propose deux choix :
+
+- **Consulter le programme (lecture seule)** : on voit tout (séances, calendrier, compétitions), on peut télécharger le fichier agenda et les PDF, mais on ne peut rien modifier.
+- **Connexion entraîneur** : avec l'identifiant et le mot de passe de l'entraîneur, on peut en plus importer un nouveau programme Excel.
+
+Le bouton en haut à droite (« Lecture seule » ou « ✓ Entraîneur ») permet de changer de mode.
+
+> Le site est statique, donc la connexion est vérifiée sur le téléphone. Seule l'empreinte du mot de passe est stockée dans le code, pas le mot de passe lui-même. Cette connexion empêche les modifications par erreur. Ce n'est pas une protection bancaire.
+
 ## Installer sur le téléphone
 
 - **iPhone** : ouvrir le lien dans Safari, bouton Partager, puis « Sur l'écran d'accueil ».
