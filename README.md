@@ -39,6 +39,17 @@ En mode entraîneur, dans l'onglet **Rappels** :
 Le programme est enregistré dans le fichier `programme.json` du dépôt. Tous les téléphones le reçoivent automatiquement à la prochaine ouverture de l'application, en général d'ici 1 à 2 minutes. Ni serveur ni ordinateur allumé ne sont nécessaires.
 
 Sans clé, l'import reste sur le téléphone de l'entraîneur, et un bouton « Publier pour tous » permet de l'envoyer plus tard.
+
+## Modifier à la main (entraîneur uniquement)
+
+En mode entraîneur, sans passer par Excel :
+
+- **Une séance ou le thème de la semaine** : dans le Calendrier (ou l'écran Aujourd'hui), choisir le jour puis **✎ Modifier ce jour**. On peut modifier, ajouter ou supprimer des séances (heure, type, objectif, contenu, suivi) et changer le thème de la semaine.
+- **Une compétition ou un stage** : dans l'onglet Compétitions, **+ Ajouter une compétition ou un stage**, ou le bouton **✎** sur une carte pour la modifier ou la supprimer.
+
+« Enregistrer et publier » envoie la modification à tout le monde. Il faut la clé de publication. Un jour modifié porte la mention « ✎ Modifié à la main », visible seulement en mode entraîneur. Le bouton « Annuler mes modifications de ce jour » remet le jour comme dans l'Excel.
+
+> Si un nouvel Excel publié couvre un jour modifié à la main, c'est l'Excel qui l'emporte pour ce jour.
 Il doit garder **les mêmes colonnes** que le fichier janvier–mars :
 
 `Date | Jour | Horaire | Type | Objectif | Contenu détaillé | Volume indicatif | Intensité (RPE) | Récupération | Adaptation / suivi`
