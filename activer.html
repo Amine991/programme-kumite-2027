@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Activer la publication · Programme Kumite 2027</title>
+<style>
+  body { font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f6f3ee; color: #1d1b19; margin: 0; }
+  main { max-width: 560px; margin: 0 auto; padding: 24px 18px 60px; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  .card { background: #fff; border-radius: 14px; padding: 16px 18px; margin: 16px 0; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  ol { padding-left: 20px; margin: 8px 0; } li { margin: 6px 0; }
+  label { display: block; margin: 12px 0; } label span { display: block; font-size: .85rem; color: #6b645c; margin-bottom: 4px; }
+  input { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12px; border: 1px solid #d8d2c9; border-radius: 10px; background: #f6f3ee; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 10px; padding: 12px 16px; width: 100%; background: #b3142d; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; }
+  .muted { color: #6b645c; font-size: .9rem; }
+  .status { margin-top: 12px; font-weight: 600; } .ok { color: #1b7a3d; } .err { color: #b3142d; }
+  code { background: #f1ece4; padding: 1px 5px; border-radius: 5px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Activer la publication</h1>
+  <p class="muted">À faire <b>une seule fois</b>, par le propriétaire du compte GitHub. Ensuite, l'entraîneur publie ses modifications avec son identifiant et son mot de passe, sans rien d'autre.</p>
+
+  <div class="card">
+    <b>1. Créer l'autorisation GitHub</b>
+    <ol>
+      <li>Sur ce même navigateur, connecté au compte GitHub du site, ouvrez
+        <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a>.</li>
+      <li><b>Token name</b> : <code>Kumite publication</code>. <b>Expiration</b> : la plus longue proposée.</li>
+      <li><b>Repository access</b> : « Only select repositories », puis <code>programme-kumite-2027</code>.</li>
+      <li><b>Permissions</b>, puis <b>Repository permissions</b>, puis <b>Contents</b> : « Read and write ». Ne touchez à rien d'autre.</li>
+      <li>Cliquez sur <b>Generate token</b> et copiez le code affiché (il commence par <code>github_pat_</code>).</li>
+    </ol>
+  </div>
+
+  <form class="card" id="f" autocomplete="off">
+    <b>2. Coller et activer</b>
+    <label><span>Code GitHub (github_pat_…)</span><input id="token" type="password" required spellcheck="false" autocapitalize="none"></label>
+    <label><span>Mot de passe de l'entraîneur (identifiant : thamer)</span><input id="pass" type="password" required></label>
+    <button id="go" type="submit">Activer la publication</button>
+    <div id="st" class="status" role="status"></div>
+    <p class="muted">Le code est chiffré avec le mot de passe de l'entraîneur avant d'être enregistré sur le site. Il ne quitte ce navigateur que vers GitHub.</p>
+  </form>
+</main>
+<script>
+const OWNER = 'Amine991', REPO = 'programme-kumite-2027', USER = 'thamer', ITER = 600000;
+const st = document.getElementById('st');
+const say = (cls, msg) => { st.className = 'status ' + cls; st.textContent = msg; };
+const b64 = bytes => { let s = ''; bytes.forEach(b => s += String.fromCharCode(b)); return btoa(s); };
+
+async function api(method, path, token, body) {
+  let r;
+  try {
+    r = await fetch('https://api.github.com' + path, { method, cache: 'no-store',
+      headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+      body: body ? JSON.stringify(body) : undefined });
+  } catch { throw new Error("Pas de connexion internet."); }
+  return r;
+}
+async function encrypt(token, pass) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(USER + ':' + pass), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: ITER }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+  const data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify({ token }))));
+  return { v: 1, iter: ITER, salt: b64(salt), iv: b64(iv), data: b64(data) };
+}
+
+document.getElementById('f').addEventListener('submit', async e => {
+  e.preventDefault();
+  const token = document.getElementById('token').value.trim(), pass = document.getElementById('pass').value;
+  const btn = document.getElementById('go'); btn.disabled = true;
+  try {
+    if (!/^(github_pat_|ghp_)/.test(token)) throw new Error("Ce n'est pas un code GitHub : il doit commencer par github_pat_.");
+    say('', 'Vérification du code auprès de GitHub…');
+    const repo = await api('GET', `/repos/${OWNER}/${REPO}`, token);
+    if (repo.status === 401) throw new Error("GitHub refuse ce code (il est faux ou expiré).");
+    if (!repo.ok) throw new Error("Ce code n'a pas accès au dépôt " + REPO + ". Vérifiez l'étape « Repository access ».");
+    const j = await repo.json();
+    if (j.permissions && !j.permissions.push) throw new Error("Ce code ne peut pas écrire. Vérifiez « Contents : Read and write ».");
+
+    say('', 'Chiffrement…');
+    const cfg = await encrypt(token, pass);
+
+    say('', 'Enregistrement sur le site…');
+    const path = `/repos/${OWNER}/${REPO}/contents/admin.json`;
+    const cur = await api('GET', path + '?ref=main', token);
+    const body = { message: 'Activation de la publication', branch: 'main', content: btoa(JSON.stringify(cfg)) };
+    if (cur.ok) body.sha = (await cur.json()).sha;
+    const put = await api('PUT', path, token, body);
+    if (put.status === 403 || put.status === 404) throw new Error("Ce code ne peut pas écrire. Vérifiez « Contents : Read and write ».");
+    if (!put.ok) throw new Error("L'enregistrement a échoué (" + put.status + "). Réessayez.");
+
+    document.getElementById('f').reset();
+    say('ok', "✓ Publication activée. D'ici 1 à 2 minutes, l'entraîneur se déconnecte puis se reconnecte dans l'application : il pourra tout modifier et publier.");
+  } catch (x) { say('err', x.message); }
+  finally { btn.disabled = false; }
+});
+</script>
+</body>
+</html>
