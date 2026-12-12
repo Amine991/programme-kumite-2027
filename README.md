@@ -16,11 +16,15 @@ Gratuite, sans compte, sans serveur et sans publicité.
 À la première ouverture, l'application propose deux choix :
 
 - **Consulter le programme (lecture seule)** : on voit tout (séances, calendrier, compétitions), on peut télécharger le fichier agenda et les PDF, mais on ne peut rien modifier.
-- **Connexion entraîneur** : avec l'identifiant et le mot de passe de l'entraîneur, on peut en plus importer un nouveau programme Excel.
+- **Connexion entraîneur** : avec l'identifiant et le mot de passe de l'entraîneur, on peut tout modifier et publier. Rien d'autre n'est demandé.
 
 Le bouton en haut à droite (« Lecture seule » ou « ✓ Entraîneur ») permet de changer de mode.
 
-> Le site est statique, donc la connexion est vérifiée sur le téléphone. Seule l'empreinte du mot de passe est stockée dans le code, pas le mot de passe lui-même. Cette connexion empêche les modifications par erreur. Ce n'est pas une protection bancaire.
+> L'autorisation de publier sur GitHub est stockée dans `admin.json`, **chiffrée avec l'identifiant et le mot de passe** de l'entraîneur. Les bons identifiants la déchiffrent, et sans eux personne ne peut publier. Un mot de passe plus long renforce cette protection.
+
+## Activer la publication (une seule fois, par le propriétaire du compte GitHub)
+
+Ouvrir `https://amine991.github.io/programme-kumite-2027/activer.html` et suivre les 2 étapes : créer l'autorisation GitHub, puis la coller avec le mot de passe de l'entraîneur. À refaire seulement si l'autorisation expire (l'application le signale) ou pour changer le mot de passe.
 
 ## Installer sur le téléphone
 
@@ -31,14 +35,9 @@ Une fois installée, l'application marche sans internet.
 
 ## Mettre à jour le programme pour tout le monde (chaque trimestre)
 
-En mode entraîneur, dans l'onglet **Rappels** :
-
-1. **Une seule fois** : enregistrer la *clé de publication* GitHub (la marche à suivre est dans l'application, sous « Comment obtenir la clé ? »). Cette clé ne donne accès qu'à ce dépôt, avec la seule permission *Contents : Read and write*.
-2. Utiliser « Importer et publier un fichier Excel » et choisir le nouveau fichier.
+En mode entraîneur, dans l'onglet **Rappels** : « Importer et publier un fichier Excel », puis choisir le nouveau fichier.
 
 Le programme est enregistré dans le fichier `programme.json` du dépôt. Tous les téléphones le reçoivent automatiquement à la prochaine ouverture de l'application, en général d'ici 1 à 2 minutes. Ni serveur ni ordinateur allumé ne sont nécessaires.
-
-Sans clé, l'import reste sur le téléphone de l'entraîneur, et un bouton « Publier pour tous » permet de l'envoyer plus tard.
 
 ## Modifier à la main (entraîneur uniquement)
 
@@ -47,7 +46,7 @@ En mode entraîneur, sans passer par Excel :
 - **Une séance ou le thème de la semaine** : dans le Calendrier (ou l'écran Aujourd'hui), choisir le jour puis **✎ Modifier ce jour**. On peut modifier, ajouter ou supprimer des séances (heure, type, objectif, contenu, suivi) et changer le thème de la semaine.
 - **Une compétition ou un stage** : dans l'onglet Compétitions, **+ Ajouter une compétition ou un stage**, ou le bouton **✎** sur une carte pour la modifier ou la supprimer.
 
-« Enregistrer et publier » envoie la modification à tout le monde. Il faut la clé de publication. Un jour modifié porte la mention « ✎ Modifié à la main », visible seulement en mode entraîneur. Le bouton « Annuler mes modifications de ce jour » remet le jour comme dans l'Excel.
+« Enregistrer et publier » envoie la modification à tout le monde. Un jour modifié porte la mention « ✎ Modifié à la main », visible seulement en mode entraîneur. Le bouton « Annuler mes modifications de ce jour » remet le jour comme dans l'Excel.
 
 > Si un nouvel Excel publié couvre un jour modifié à la main, c'est l'Excel qui l'emporte pour ce jour.
 Il doit garder **les mêmes colonnes** que le fichier janvier–mars :
@@ -65,3 +64,5 @@ Ensuite, télécharger à nouveau le fichier agenda. Avant de l'importer, suppri
 | `index.html` | L'application (le programme est inclus dans le fichier) |
 | `manifest.webmanifest`, `icon-*.png` | Installation sur l'écran d'accueil |
 | `sw.js` | Fonctionnement hors ligne |
+| `admin.json` | Autorisation de publication, chiffrée avec les identifiants de l'entraîneur |
+| `activer.html` | Page d'activation de la publication (une seule fois) |
