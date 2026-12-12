@@ -29,9 +29,16 @@ Le bouton en haut à droite (« Lecture seule » ou « ✓ Entraîneur ») perme
 
 Une fois installée, l'application marche sans internet.
 
-## Mettre à jour le programme (chaque trimestre)
+## Mettre à jour le programme pour tout le monde (chaque trimestre)
 
-Dans l'onglet **Rappels**, utiliser « Importer un fichier Excel » et choisir le nouveau fichier.
+En mode entraîneur, dans l'onglet **Rappels** :
+
+1. **Une seule fois** : enregistrer la *clé de publication* GitHub (la marche à suivre est dans l'application, sous « Comment obtenir la clé ? »). Cette clé ne donne accès qu'à ce dépôt, avec la seule permission *Contents : Read and write*.
+2. Utiliser « Importer et publier un fichier Excel » et choisir le nouveau fichier.
+
+Le programme est enregistré dans le fichier `programme.json` du dépôt. Tous les téléphones le reçoivent automatiquement à la prochaine ouverture de l'application, en général d'ici 1 à 2 minutes. Ni serveur ni ordinateur allumé ne sont nécessaires.
+
+Sans clé, l'import reste sur le téléphone de l'entraîneur, et un bouton « Publier pour tous » permet de l'envoyer plus tard.
 Il doit garder **les mêmes colonnes** que le fichier janvier–mars :
 
 `Date | Jour | Horaire | Type | Objectif | Contenu détaillé | Volume indicatif | Intensité (RPE) | Récupération | Adaptation / suivi`
@@ -39,8 +46,6 @@ Il doit garder **les mêmes colonnes** que le fichier janvier–mars :
 Les lignes qui ouvrent chaque semaine s'écrivent ainsi : `05/04/2027 – Thème : description`.
 
 Ensuite, télécharger à nouveau le fichier agenda. Avant de l'importer, supprimer l'ancien calendrier pour éviter les doublons.
-
-> Un fichier importé reste uniquement sur le téléphone qui l'a importé.
 
 ## Contenu du dossier
 
