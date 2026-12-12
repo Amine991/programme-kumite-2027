@@ -154,6 +154,12 @@ header.top .titles{flex:1;min-width:0}
 .gate form .field{margin-bottom:10px}
 .gate .close{display:block;margin:14px auto 0;background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer}
 .gate .close[hidden]{display:none}
+.field textarea{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 10px;font:inherit;color:inherit;resize:vertical;min-height:64px}
+.ed-session{border-left:5px solid var(--cat,var(--line))}
+.ed-session .row .field{min-width:0}
+.ed-actions{display:flex;gap:10px;position:sticky;bottom:0;background:var(--bg);padding:12px 0 calc(env(safe-area-inset-bottom) + 4px);margin-top:12px}
+.ed-actions .btn{flex:1;padding:12px}
+.btn.danger{color:var(--accent);border-color:var(--accent)}
 
 /* Tabs */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding-bottom:env(safe-area-inset-bottom)}
@@ -189,6 +195,15 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--card
     <button class="close" type="button" id="gate-close" hidden>Annuler</button>
   </div>
 </div>
+
+<div class="gate" id="editor" hidden role="dialog" aria-modal="true" aria-labelledby="ed-title">
+  <div class="gate-card" id="editor-body"></div>
+</div>
+<datalist id="types-list">
+  <option value="Préparation physique"><option value="Technique Kumite"><option value="Technico-tactique">
+  <option value="Technique d’application"><option value="Repos"><option value="Stage – Technique">
+  <option value="Stage – Physique"><option value="Stage – Technico-tactique"><option value="Stage – Simulation"><option value="Stage – Récupération">
+</datalist>
 
 <main>
   <section class="view active" id="v-today" aria-label="Aujourd'hui"></section>
@@ -299,7 +314,11 @@ async function checkLogin(user, pass) {
   if (!window.crypto || !crypto.subtle) throw new Error('crypto');
   return user.trim().toLowerCase() === ADMIN_USER && (await sha256hex('kumite2027:' + pass)) === ADMIN_HASH;
 }
-function setRole(r) { localStorage.setItem(LS_ROLE, r); renderRole(); renderSet(); }
+function setRole(r) {
+  localStorage.setItem(LS_ROLE, r);
+  if (r !== 'admin' && typeof closeEditor === 'function') closeEditor();
+  renderRole(); renderAll();      // les boutons de modification apparaissent / disparaissent partout
+}
 function renderRole() {
   const chip = document.getElementById('role-chip');
   chip.textContent = isAdmin() ? '✓ Entraîneur' : 'Lecture seule';
@@ -322,9 +341,11 @@ const saveImports = list => localStorage.setItem(LS_IMPORTS, JSON.stringify(list
 /* ---------- Programme publié pour tous (fichier programme.json du dépôt GitHub) ---------- */
 const LS_SHARED = 'kumite2027.shared', LS_TOKEN = 'kumite2027.ghtoken';
 const GH = { owner: 'Amine991', repo: 'programme-kumite-2027', path: 'programme.json' };
-let SHARED = (() => { try { return JSON.parse(localStorage.getItem(LS_SHARED)) || { imports: [] }; } catch { return { imports: [] }; } })();
+// imports : fichiers Excel publiés · days : jours modifiés à la main · weeks : thèmes de semaine · events : compétitions/stages
+const normShared = d => ({ updatedAt: d && d.updatedAt, imports: (d && d.imports) || [], days: (d && d.days) || {}, weeks: (d && d.weeks) || {}, events: (d && d.events) || {} });
+let SHARED = (() => { try { return normShared(JSON.parse(localStorage.getItem(LS_SHARED))); } catch { return normShared(null); } })();
 function setShared(obj) {
-  SHARED = obj; localStorage.setItem(LS_SHARED, JSON.stringify(obj));
+  SHARED = normShared(obj); localStorage.setItem(LS_SHARED, JSON.stringify(SHARED));
   buildModel();
   const d = defaultSettings(); if (SETTINGS) { SETTINGS.from = d.from; SETTINGS.to = d.to; }
   renderAll();
@@ -356,15 +377,31 @@ function buildModel() {
   let { sessions, weeks } = parseProgramme(DATA.programme);
   ({ sessions, weeks } = applyImports(sessions, weeks, SHARED.imports || []));   // publié pour tous
   ({ sessions, weeks } = applyImports(sessions, weeks, loadImports()));          // ce téléphone uniquement
+  // Modifications faites à la main par l'entraîneur (prioritaires)
+  for (const [date, list] of Object.entries(SHARED.days)) {
+    sessions = sessions.filter(s => s.date !== date).concat((list || []).map(s => ({
+      date, time: s.time || '', type: s.type || '', cat: category(s.type), obj: s.obj || '', content: s.content || '',
+      vol: '', rpe: '', recup: '', notes: s.notes || '', edited: true })));
+  }
+  for (const [start, w] of Object.entries(SHARED.weeks)) {
+    weeks = weeks.filter(x => x.start !== start);
+    if (w && (w.title || w.desc)) weeks.push({ start, title: w.title || '', desc: w.desc || '' });
+  }
   sessions.sort((x, y) => (x.date + (x.time || '00:00')).localeCompare(y.date + (y.time || '00:00')));
   weeks.sort((x, y) => x.start.localeCompare(y.start));
   const byDate = {};
   sessions.forEach(s => (byDate[s.date] ||= []).push(s));
-  const comps = DATA.comps.map(c => ({ ...c, kind: 'comp' }));
-  const stages = DATA.stages.map(s => ({ ...s, kind: 'stage', cat: 'stage' }));
+  let evs = [...DATA.comps.map((c, i) => ({ ...c, kind: 'comp', id: 'c' + i })),
+             ...DATA.stages.map((s, i) => ({ ...s, kind: 'stage', cat: 'stage', id: 's' + i }))];
+  for (const [id, ov] of Object.entries(SHARED.events)) {
+    evs = evs.filter(e => e.id !== id);
+    if (ov && !ov.deleted) evs.push({ ...ov, id, cat: ov.kind === 'stage' ? 'stage' : ov.cat, edited: true });
+  }
+  const comps = evs.filter(e => e.kind === 'comp'), stages = evs.filter(e => e.kind === 'stage');
   MODEL = { sessions, weeks, byDate, comps, stages,
     first: sessions[0]?.date, last: sessions[sessions.length - 1]?.date };
 }
+const mondayOf = d => addDays(d, -((parseYmd(d).getDay() + 6) % 7));
 const weekOf = d => MODEL.weeks.filter(w => w.start <= d && d < addDays(w.start, 7)).pop();
 const eventsOn = (list, d) => list.filter(e => e.start <= d && d <= e.end);
 
@@ -383,8 +420,10 @@ function sessionCard(s) {
     ${!hasDetail && s.cat !== 'physique' && s.cat !== 'repos' ? `<div class="todo">Contenu non renseigné dans le programme.</div>` : ''}
     ${extra.length ? `<div class="small muted">${extra.join(' · ')}</div>` : ''}
     ${s.notes ? `<div class="notes"><b>Suivi :</b> ${esc(s.notes)}</div>` : ''}
+    ${s.edited && isAdmin() ? `<div class="small muted" style="margin-top:6px">✎ Modifié à la main</div>` : ''}
   </article>`;
 }
+const editDayButton = d => isAdmin() ? `<p style="margin:4px 0 12px"><button class="btn" data-edit-day="${d}">✎ Modifier ce jour</button></p>` : '';
 function dayBanners(d) {
   let h = '';
   for (const st of eventsOn(MODEL.stages, d)) h += `<div class="banner stage"><b>🥋 ${esc(st.name)}</b>${esc(st.place)} · jour ${diffDays(st.start, d) + 1} sur ${diffDays(st.start, st.end) + 1}</div>`;
@@ -422,14 +461,14 @@ function renderToday() {
   const sessions = daySessions(d);
   const isToday = d === TODAY;
   let body = dayBanners(d);
-  if (sessions) body += sessions;
+  if (sessions) body += sessions + editDayButton(d);
   else {
     let msg = 'Pas de séance prévue ce jour.';
     if (MODEL.first && d < MODEL.first) msg = `Le programme commence le ${fmtLong(MODEL.first)}.`;
     else if (MODEL.last && d > MODEL.last) msg = `Le programme chargé s'arrête le ${fmtLong(MODEL.last)}. Importez le programme suivant dans l'onglet Rappels.`;
     const nx = nextSessionAfter(d, false);
     body += `<div class="card empty"><div class="big">🧘</div><div>${esc(msg)}</div>
-      ${nx ? `<p><button class="btn" data-goto="${nx.date}">Voir la prochaine séance (${fmtShort(nx.date)})</button></p>` : ''}</div>`;
+      ${nx ? `<p><button class="btn" data-goto="${nx.date}">Voir la prochaine séance (${fmtShort(nx.date)})</button></p>` : ''}</div>` + editDayButton(d);
   }
 
   // À venir
@@ -500,7 +539,8 @@ function renderCal() {
     <div id="pdf-status" class="status" role="status"></div>
     <h3 style="text-transform:none;letter-spacing:0;font-size:16px;color:var(--ink)">${fmtLong(calSel)}</h3>
     ${dayBanners(calSel)}
-    ${sel || `<div class="card muted small">Aucune séance ce jour.</div>`}`;
+    ${sel || `<div class="card muted small">Aucune séance ce jour.</div>`}
+    ${editDayButton(calSel)}`;
 }
 
 /* ---------- Vue : Compétitions ---------- */
@@ -528,10 +568,12 @@ function renderComp() {
         <div class="small muted">${esc(e.place)} · ${rangeText(e.start, e.end)}</div>
         ${e.goal ? `<div class="small" style="margin-top:4px">${esc(e.goal)}</div>` : ''}
       </div>
-      <div class="count">${right}</div>
+      <div class="count">${right}${isAdmin() ? `<div style="margin-top:8px"><button class="btn icon" data-edit-ev="${esc(e.id)}" aria-label="Modifier ${esc(e.name)}">✎</button></div>` : ''}</div>
     </article>`;
   }).join('');
-  el.innerHTML = `<h2>Compétitions &amp; stages 2027</h2><div class="chips" role="group" aria-label="Filtrer">${chips}</div>${items}`;
+  el.innerHTML = `<h2>Compétitions &amp; stages 2027</h2>
+    ${isAdmin() ? `<p style="margin:0 0 12px"><button class="btn primary" id="add-ev">+ Ajouter une compétition ou un stage</button></p>` : ''}
+    <div class="chips" role="group" aria-label="Filtrer">${chips}</div>${items || '<div class="card muted small">Aucun événement.</div>'}`;
 }
 
 /* ---------- Vue : Équipe ---------- */
@@ -844,25 +886,26 @@ async function gh(method, url, body, token = getToken()) {
 }
 const ghMessage = e => ({
   net: "Pas de connexion internet. Réessayez une fois connecté.",
-  auth: "La clé de publication est invalide ou a expiré. Créez-en une nouvelle et enregistrez-la ci-dessous.",
+  auth: "La clé de publication est invalide ou a expiré. Créez-en une nouvelle et enregistrez-la dans l'onglet Rappels → Clé de publication.",
   perm: "Cette clé n'a pas le droit d'écrire dans le dépôt (permission « Contents : Read and write » sur programme-kumite-2027).",
-  notoken: "Ajoutez d'abord la clé de publication GitHub (plus bas).",
+  notoken: "Ajoutez d'abord la clé de publication GitHub (onglet Rappels → Clé de publication).",
   conflict: "Le programme a été modifié en même temps ailleurs. Réessayez.",
 }[e && e.code] || "La publication a échoué. Réessayez dans un instant.");
 
 const contentsUrl = `/repos/${GH.owner}/${GH.repo}/contents/${GH.path}`;
 async function readRemoteShared() {           // version à jour, directement depuis GitHub (pas le cache du site)
   const r = await gh('GET', contentsUrl + '?ref=main');
-  if (r.status === 404) return { sha: null, data: { imports: [] } };
+  if (r.status === 404) return { sha: null, data: normShared(null) };
   if (!r.ok) throw new GhError('http');
   const j = await r.json();
-  return { sha: j.sha, data: JSON.parse(b64decodeUtf8(j.content)) };
+  return { sha: j.sha, data: normShared(JSON.parse(b64decodeUtf8(j.content))) };
 }
-// Modifie la liste publiée avec `change(imports)` puis l'enregistre dans le dépôt.
+// Lit la dernière version sur GitHub, applique `change(data)` (data = {imports, days, weeks, events}), puis l'enregistre.
 async function updateShared(change, message) {
   if (!getToken()) throw new GhError('notoken');
   const { sha, data } = await readRemoteShared();
-  const next = { updatedAt: new Date().toISOString(), imports: change([...(data.imports || [])]) };
+  const next = normShared(change(JSON.parse(JSON.stringify(data))));
+  next.updatedAt = new Date().toISOString();
   const body = { message, content: b64encodeUtf8(JSON.stringify(next)), branch: 'main' };
   if (sha) body.sha = sha;
   const r = await gh('PUT', contentsUrl, body);
@@ -877,6 +920,16 @@ async function testToken(token) {
   if (!r.ok) throw new GhError('http');
   const j = await r.json();
   if (j.permissions && !j.permissions.push) throw new GhError('perm');
+}
+
+// Un nouvel Excel publié remplace les modifications manuelles des jours et semaines qu'il contient.
+function addImport(d, entry) {
+  const p = parseProgramme(entry.rows || []);
+  const dates = new Set(p.sessions.map(s => s.date));
+  for (const k of Object.keys(d.days)) if (dates.has(k)) delete d.days[k];
+  for (const w of p.weeks) delete d.weeks[w.start];
+  d.imports.push(entry);
+  return d;
 }
 
 async function readExcel(file) {
@@ -908,7 +961,7 @@ async function importFile(file) {
   if (getToken()) {
     impStatus('', 'Publication pour tout le monde…');
     try {
-      await updateShared(list => list.concat(entry), `Programme : ${file.name}`);
+      await updateShared(d => addImport(d, entry), `Programme : ${file.name}`);
       impStatus('ok', `✓ Publié pour tout le monde (${range}). Les autres téléphones le recevront d'ici 1 à 2 minutes, à la prochaine ouverture de l'application.`);
       return;
     } catch (e) {
@@ -927,7 +980,7 @@ async function publishLocal(i) {
   impStatus('', 'Publication pour tout le monde…');
   try {
     list.splice(i, 1); saveImports(list);                       // retiré du local avant setShared (qui reconstruit)
-    await updateShared(l => l.concat(entry), `Programme : ${entry.name}`);
+    await updateShared(d => addImport(d, entry), `Programme : ${entry.name}`);
     impStatus('ok', `✓ « ${entry.name} » est publié pour tout le monde.`);
   } catch (e) {
     saveImports(loadImports().concat(entry)); buildModel(); renderAll();
@@ -939,10 +992,175 @@ async function unpublish(i) {
   if (!confirm(`Retirer « ${entry.name} » pour tout le monde ? Les jours qu'il contenait reviendront au programme précédent.`)) return;
   impStatus('', 'Retrait en cours…');
   try {
-    await updateShared(l => l.filter(x => !(x.at === entry.at && x.name === entry.name)), `Retrait : ${entry.name}`);
+    await updateShared(d => { d.imports = d.imports.filter(x => !(x.at === entry.at && x.name === entry.name)); return d; }, `Retrait : ${entry.name}`);
     impStatus('ok', `« ${entry.name} » a été retiré pour tout le monde.`);
   } catch (e) { impStatus('err', ghMessage(e)); }
 }
+
+/* ---------- Édition manuelle (entraîneur uniquement) ---------- */
+let ED = null;   // état de l'éditeur ouvert
+const edBody = () => document.getElementById('editor-body');
+const edStatus = (cls, text) => { const s = document.getElementById('ed-status'); if (s) { s.className = 'status ' + cls; s.textContent = text; } };
+function closeEditor() {
+  document.getElementById('editor').hidden = true; ED = null;
+  document.querySelector('main').inert = false; document.querySelector('nav.tabs').inert = false;
+}
+const noTokenNote = () => getToken() ? '' : `<div class="banner comp"><b>Clé de publication manquante</b>Pour enregistrer une modification pour tout le monde, ajoutez d'abord la clé (onglet Rappels → Clé de publication).</div>`;
+
+function openDayEditor(date) {
+  if (!isAdmin()) return;
+  const w = weekOf(date);
+  ED = { kind: 'day', date, wkStart: w ? w.start : mondayOf(date),
+    sessions: (MODEL.byDate[date] || []).map(s => ({ time: s.time, type: s.type, obj: s.obj, content: s.content, notes: s.notes })),
+    week: { title: w ? w.title : '', desc: w ? w.desc : '' } };
+  ED.weekOrig = { ...ED.week };
+  ED.sessionsOrig = JSON.stringify(normSessions(ED.sessions));
+  showEditor();
+}
+function openEventEditor(id) {
+  if (!isAdmin()) return;
+  const e = id ? [...MODEL.comps, ...MODEL.stages].find(x => x.id === id) : null;
+  ED = { kind: 'event', id: e ? e.id : null,
+    ev: e ? { type: e.kind === 'stage' ? 'stage' : e.cat, name: e.name, place: e.place || '', start: e.start, end: e.end, goal: e.goal || '', check: !!e.check }
+          : { type: 'senior', name: '', place: '', start: '', end: '', goal: '', check: false } };
+  showEditor();
+}
+function showEditor() {
+  renderEditor(); document.getElementById('editor').hidden = false;
+  document.querySelector('main').inert = true; document.querySelector('nav.tabs').inert = true;   // arrière-plan inactif
+  document.getElementById('editor').scrollTop = 0;
+}
+const normSessions = list => list.map(s => ({ time: (s.time || '').trim(), type: (s.type || '').trim(), obj: (s.obj || '').trim(), content: (s.content || '').trim(), notes: (s.notes || '').trim() }))
+  .filter(s => s.time || s.type || s.obj || s.content || s.notes)
+  .sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+function readEditorForm() {
+  const b = edBody();
+  if (ED.kind === 'day') {
+    ED.sessions = ED.sessions.map((s, i) => ({
+      time: b.querySelector(`[name="time-${i}"]`).value, type: b.querySelector(`[name="type-${i}"]`).value,
+      obj: b.querySelector(`[name="obj-${i}"]`).value, content: b.querySelector(`[name="content-${i}"]`).value,
+      notes: b.querySelector(`[name="notes-${i}"]`).value }));
+    ED.week = { title: b.querySelector('[name="wk-title"]').value, desc: b.querySelector('[name="wk-desc"]').value };
+  } else {
+    const v = n => b.querySelector(`[name="${n}"]`);
+    ED.ev = { type: v('ev-type').value, name: v('ev-name').value, place: v('ev-place').value, start: v('ev-start').value,
+      end: v('ev-end').value, goal: v('ev-goal').value, check: v('ev-check').checked };
+  }
+}
+function renderEditor() {
+  const b = edBody();
+  if (ED.kind === 'day') {
+    const fields = ED.sessions.map((s, i) => `
+      <div class="card ed-session" style="--cat:var(--c-${category(s.type)})">
+        <div class="row" style="gap:10px">
+          <label class="field" style="max-width:120px"><span>Heure</span><input type="time" name="time-${i}" value="${esc(s.time)}"></label>
+          <label class="field"><span>Type</span><input name="type-${i}" list="types-list" value="${esc(s.type)}" placeholder="ex. Technique Kumite"></label>
+        </div>
+        <label class="field" style="margin-top:8px"><span>Objectif</span><input name="obj-${i}" value="${esc(s.obj)}"></label>
+        <label class="field" style="margin-top:8px"><span>Contenu détaillé</span><textarea name="content-${i}" rows="3">${esc(s.content)}</textarea></label>
+        <label class="field" style="margin-top:8px"><span>Suivi / consignes</span><textarea name="notes-${i}" rows="2">${esc(s.notes)}</textarea></label>
+        <p style="margin:10px 0 0"><button class="btn danger" type="button" data-ed-del="${i}">Supprimer cette séance</button></p>
+      </div>`).join('');
+    b.innerHTML = `
+      <h1 id="ed-title" style="font-size:20px;margin:0 0 4px">Modifier le ${fmtLong(ED.date)}</h1>
+      <p class="muted small" style="margin:0 0 14px">Les modifications sont publiées pour tout le monde.</p>
+      ${noTokenNote()}
+      ${fields || '<div class="card muted small">Aucune séance ce jour. Ajoutez-en une ci-dessous (ou laissez vide pour un jour sans séance).</div>'}
+      <button class="btn" type="button" id="ed-add" style="width:100%">+ Ajouter une séance</button>
+      <h3>Thème de la semaine du ${fmt(ED.wkStart, { day: 'numeric', month: 'long' })}</h3>
+      <div class="card">
+        <label class="field"><span>Titre</span><input name="wk-title" value="${esc(ED.week.title)}" placeholder="ex. Force et puissance"></label>
+        <label class="field" style="margin-top:8px"><span>Description</span><textarea name="wk-desc" rows="2">${esc(ED.week.desc)}</textarea></label>
+      </div>
+      ${SHARED.days[ED.date] ? `<p><button class="btn" type="button" id="ed-reset" style="width:100%">Annuler mes modifications de ce jour (revenir au programme importé)</button></p>` : ''}
+      <div id="ed-status" class="status" role="status"></div>
+      <div class="ed-actions"><button class="btn" type="button" id="ed-cancel">Annuler</button><button class="btn primary" type="button" id="ed-save" ${getToken() ? '' : 'disabled'}>Enregistrer et publier</button></div>`;
+  } else {
+    const e = ED.ev;
+    b.innerHTML = `
+      <h1 id="ed-title" style="font-size:20px;margin:0 0 14px">${ED.id ? 'Modifier' : 'Ajouter'} une compétition ou un stage</h1>
+      ${noTokenNote()}
+      <div class="card">
+        <label class="field"><span>Type</span><select name="ev-type">
+          <option value="senior" ${e.type === 'senior' ? 'selected' : ''}>Compétition seniors</option>
+          <option value="junior" ${e.type === 'junior' ? 'selected' : ''}>Compétition juniors</option>
+          <option value="stage" ${e.type === 'stage' ? 'selected' : ''}>Stage</option></select></label>
+        <label class="field" style="margin-top:8px"><span>Nom *</span><input name="ev-name" value="${esc(e.name)}" placeholder="ex. Karate One Premier League"></label>
+        <label class="field" style="margin-top:8px"><span>Lieu</span><input name="ev-place" value="${esc(e.place)}" placeholder="ex. Rome, Italie"></label>
+        <div class="row" style="gap:10px;margin-top:8px">
+          <label class="field"><span>Début *</span><input type="date" name="ev-start" value="${esc(e.start)}"></label>
+          <label class="field"><span>Fin</span><input type="date" name="ev-end" value="${esc(e.end)}"></label>
+        </div>
+        <label class="field" style="margin-top:8px"><span>Objectifs / remarques</span><textarea name="ev-goal" rows="2">${esc(e.goal)}</textarea></label>
+        <label class="opt"><input type="checkbox" name="ev-check" ${e.check ? 'checked' : ''}>Dates à vérifier</label>
+      </div>
+      ${ED.id ? `<p><button class="btn danger" type="button" id="ed-del-ev" style="width:100%" ${getToken() ? '' : 'disabled'}>Supprimer pour tout le monde</button></p>` : ''}
+      <div id="ed-status" class="status" role="status"></div>
+      <div class="ed-actions"><button class="btn" type="button" id="ed-cancel">Annuler</button><button class="btn primary" type="button" id="ed-save" ${getToken() ? '' : 'disabled'}>Enregistrer et publier</button></div>`;
+  }
+}
+async function saveEditor(btn) {
+  readEditorForm();
+  let change, message;
+  if (ED.kind === 'day') {
+    const sessions = normSessions(ED.sessions);
+    if (sessions.some(s => !s.type)) { edStatus('err', 'Chaque séance doit avoir un type (ex. Technique Kumite).'); return; }
+    const date = ED.date, wk = ED.wkStart, week = { title: ED.week.title.trim(), desc: ED.week.desc.trim() };
+    const weekChanged = week.title !== ED.weekOrig.title.trim() || week.desc !== ED.weekOrig.desc.trim();
+    const daysChanged = JSON.stringify(sessions) !== ED.sessionsOrig;
+    if (!weekChanged && !daysChanged) { closeEditor(); toast('Aucune modification.'); return; }
+    change = d => { if (daysChanged) d.days[date] = sessions; if (weekChanged) d.weeks[wk] = week; return d; };
+    message = `Modification du ${date}`;
+  } else {
+    const e = ED.ev;
+    const name = e.name.trim(), start = e.start, end = e.end || e.start;
+    if (!name || !start) { edStatus('err', 'Le nom et la date de début sont obligatoires.'); return; }
+    if (end < start) { edStatus('err', 'La date de fin est avant la date de début.'); return; }
+    const id = ED.id || ('n' + Date.now().toString(36));
+    const ev = { kind: e.type === 'stage' ? 'stage' : 'comp', cat: e.type === 'stage' ? 'stage' : e.type, name, place: e.place.trim(), start, end, goal: e.goal.trim(), check: e.check };
+    change = d => { d.events[id] = ev; return d; };
+    message = `${ED.id ? 'Modification' : 'Ajout'} : ${name}`;
+  }
+  btn.disabled = true; edStatus('', 'Publication pour tout le monde…');
+  try { await updateShared(change, message); closeEditor(); toast('✓ Enregistré et publié pour tout le monde.'); }
+  catch (err) { edStatus('err', ghMessage(err)); btn.disabled = false; }
+}
+async function resetDay(btn) {
+  if (!confirm('Annuler toutes vos modifications de ce jour ? Le jour reviendra au programme importé.')) return;
+  const date = ED.date; btn.disabled = true; edStatus('', 'Publication…');
+  try { await updateShared(d => { delete d.days[date]; return d; }, `Retour au programme importé : ${date}`); closeEditor(); toast('✓ Jour remis comme dans le programme importé.'); }
+  catch (err) { edStatus('err', ghMessage(err)); btn.disabled = false; }
+}
+async function deleteEvent(btn) {
+  const id = ED.id, name = ED.ev.name;
+  if (!confirm(`Supprimer « ${name} » pour tout le monde ?`)) return;
+  btn.disabled = true; edStatus('', 'Publication…');
+  try {
+    await updateShared(d => { if (id.startsWith('n')) delete d.events[id]; else d.events[id] = { deleted: true }; return d; }, `Suppression : ${name}`);
+    closeEditor(); toast(`✓ « ${name} » supprimé pour tout le monde.`);
+  } catch (err) { edStatus('err', ghMessage(err)); btn.disabled = false; }
+}
+function toast(text) {
+  let t = document.getElementById('toast');
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status');
+    t.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tab-h) + env(safe-area-inset-bottom) + 14px);z-index:60;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;font-weight:600;max-width:90vw;box-shadow:0 4px 18px rgba(0,0,0,.25)';
+    document.body.appendChild(t); }
+  t.textContent = text; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => { t.hidden = true; }, 3500);
+}
+document.getElementById('editor').addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t || !ED) return;
+  if (t.id === 'ed-cancel') closeEditor();
+  else if (t.id === 'ed-add') { readEditorForm(); ED.sessions.push({ time: '', type: '', obj: '', content: '', notes: '' }); renderEditor();
+    edBody().querySelector(`[name="type-${ED.sessions.length - 1}"]`).focus(); }
+  else if (t.dataset.edDel !== undefined) { readEditorForm(); ED.sessions.splice(+t.dataset.edDel, 1); renderEditor(); }
+  else if (t.id === 'ed-save') saveEditor(t);
+  else if (t.id === 'ed-reset') resetDay(t);
+  else if (t.id === 'ed-del-ev') deleteEvent(t);
+});
+document.getElementById('editor').addEventListener('change', e => {   // couleur de la carte selon le type saisi
+  const m = e.target.name && e.target.name.match(/^type-(\d+)$/);
+  if (m) e.target.closest('.ed-session').style.setProperty('--cat', `var(--c-${category(e.target.value)})`);
+});
 
 /* ---------- Navigation & événements ---------- */
 let currentView = 'today';
@@ -955,7 +1173,7 @@ function show(view) {
 }
 document.querySelector('nav.tabs').addEventListener('click', e => { const t = e.target.closest('.tab'); if (t) show(t.dataset.view); });
 document.querySelector('main').addEventListener('click', e => {
-  const t = e.target.closest('[data-shift],[data-goto],[data-month],[data-day],[data-filter],[data-rm-import],[data-publish],[data-unpublish],#dl-ics,#pick-xlsx,#install,#pdf-month,#open-login,#open-login2,#logout,#token-save,#token-test,#token-del');
+  const t = e.target.closest('[data-shift],[data-goto],[data-month],[data-day],[data-filter],[data-rm-import],[data-publish],[data-unpublish],[data-edit-day],[data-edit-ev],#add-ev,#dl-ics,#pick-xlsx,#install,#pdf-month,#open-login,#open-login2,#logout,#token-save,#token-test,#token-del');
   if (!t) return;
   if (t.dataset.shift) { viewDay = addDays(viewDay, +t.dataset.shift); renderToday(); }
   else if (t.dataset.goto) { e.preventDefault(); viewDay = t.dataset.goto; renderToday(); show('today'); }
@@ -968,6 +1186,9 @@ document.querySelector('main').addEventListener('click', e => {
   else if (t.dataset.filter) { compFilter = t.dataset.filter; renderComp(); }
   else if (t.id === 'open-login' || t.id === 'open-login2') openGate(true);
   else if (t.id === 'logout') setRole('viewer');
+  else if (t.dataset.editDay) openDayEditor(t.dataset.editDay);
+  else if (t.dataset.editEv) openEventEditor(t.dataset.editEv);
+  else if (t.id === 'add-ev') openEventEditor(null);
   else if (t.dataset.publish !== undefined) { if (isAdmin()) publishLocal(+t.dataset.publish); }
   else if (t.dataset.unpublish !== undefined) { if (isAdmin()) unpublish(+t.dataset.unpublish); }
   else if (t.id === 'token-save' || t.id === 'token-test') {
