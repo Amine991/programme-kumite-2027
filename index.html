@@ -299,23 +299,32 @@ function parseProgramme(rows) {
 }
 
 /* ---------- Rôle : entraîneur (connexion) ou lecture seule ----------
-   Site statique : la vérification se fait dans le navigateur. Seule l'empreinte SHA-256
-   du mot de passe est stockée ici, jamais le mot de passe lui-même. */
+   Le fichier admin.json contient l'autorisation de publication GitHub, chiffrée (AES-GCM)
+   avec une clé dérivée de l'identifiant + mot de passe (PBKDF2, 600 000 itérations).
+   Bons identifiants = le déchiffrement réussit. Aucun mot de passe ni empreinte rapide dans le code. */
 const LS_ROLE = 'kumite2027.role';
 const ADMIN_USER = 'thamer';
-const ADMIN_HASH = '7bec641788206b3595c5c89036a8a90315d4f5d0505c46dcfbc1e2cfe5e29262';
 const getRole = () => localStorage.getItem(LS_ROLE);            // 'admin' | 'viewer' | null
 const isAdmin = () => getRole() === 'admin';
-async function sha256hex(s) {
-  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
-  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
-}
+const b64bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+// Renvoie l'autorisation GitHub si les identifiants sont bons, null sinon.
 async function checkLogin(user, pass) {
   if (!window.crypto || !crypto.subtle) throw new Error('crypto');
-  return user.trim().toLowerCase() === ADMIN_USER && (await sha256hex('kumite2027:' + pass)) === ADMIN_HASH;
+  let cfg;
+  try { const r = await fetch('admin.json', { cache: 'no-store' }); if (!r.ok) throw 0; cfg = await r.json(); }
+  catch { throw new Error('noconfig'); }
+  try {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(user.trim().toLowerCase() + ':' + pass), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: b64bytes(cfg.salt), iterations: cfg.iter },
+      base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64bytes(cfg.iv) }, key, b64bytes(cfg.data));
+    const payload = JSON.parse(new TextDecoder().decode(plain));
+    return { token: typeof payload.token === 'string' ? payload.token : '' };
+  } catch { return null; }                       // mauvais identifiants : le déchiffrement échoue
 }
 function setRole(r) {
   localStorage.setItem(LS_ROLE, r);
+  if (r !== 'admin') localStorage.removeItem('kumite2027.ghtoken');   // en lecture seule, plus aucun droit d'écriture
   if (r !== 'admin' && typeof closeEditor === 'function') closeEditor();
   renderRole(); renderAll();      // les boutons de modification apparaissent / disparaissent partout
 }
@@ -651,33 +660,12 @@ function renderSet() {
   </div>` : `<div class="card">
     <p style="margin-top:0">Programme chargé : du <b>${MODEL.first ? fmtLong(MODEL.first) : '—'}</b> au <b>${MODEL.last ? fmtLong(MODEL.last) : '—'}</b> (${MODEL.sessions.length} séances).</p>
     <p class="help">Pour le trimestre suivant, importez le nouveau fichier Excel. Il doit garder les mêmes colonnes : <i>Date · Jour · Horaire · Type · Objectif · Contenu détaillé · Volume · Intensité · Récupération · Adaptation / suivi</i>, et les lignes de semaine sous la forme « 05/04/2027 – Thème : description ». Les jours importés remplacent ceux déjà présents.</p>
-    <p class="help">${getToken() ? '✓ La clé de publication est enregistrée : un fichier importé est <b>publié pour tout le monde</b>.' : 'Sans clé de publication, un fichier importé reste <b>sur ce téléphone seulement</b>.'}</p>
+    <p class="help">${getToken() ? '✓ Un fichier importé est <b>publié pour tout le monde</b>.' : 'La publication n\'est pas encore activée : un fichier importé reste <b>sur ce téléphone seulement</b>.'}</p>
     <input type="file" id="xlsx" accept=".xlsx,.xls" hidden>
     <button class="btn primary" id="pick-xlsx">${getToken() ? 'Importer et publier un fichier Excel' : 'Importer un fichier Excel'}</button>
     <div id="imp-status" class="status" role="status"></div>
     ${(SHARED.imports || []).length ? `<h3>Publiés pour tout le monde</h3>${SHARED.imports.map((x, i) => `<div class="row small" style="padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1">${esc(x.name)} <span class="muted">· ${x.count} séance${x.count > 1 ? 's' : ''}${x.first ? ` · ${fmt(x.first, { day: 'numeric', month: 'short' })} → ${fmt(x.last, { day: 'numeric', month: 'short' })}` : ''}</span></span>${getToken() ? `<button class="btn" data-unpublish="${i}">Retirer</button>` : ''}</div>`).join('')}` : ''}
     ${imps.length ? `<h3>Sur ce téléphone seulement</h3>${imps.map((x, i) => `<div class="row small" style="padding:6px 0;border-bottom:1px solid var(--line);flex-wrap:wrap"><span style="flex:1;min-width:150px">${esc(x.name)} <span class="muted">· ${x.count} séance${x.count > 1 ? 's' : ''} · ${new Date(x.at).toLocaleDateString('fr-FR')}</span></span>${getToken() ? `<button class="btn primary" data-publish="${i}">Publier pour tous</button>` : ''}<button class="btn" data-rm-import="${i}">Retirer</button></div>`).join('')}` : ''}
-  </div>
-
-  <h2 style="margin-top:28px">Clé de publication</h2>
-  <div class="card">
-    ${getToken()
-      ? `<p style="margin-top:0">✓ Clé enregistrée sur ce téléphone (se termine par <b>…${esc(getToken().slice(-4))}</b>).</p>
-         <div class="row" style="flex-wrap:wrap"><button class="btn" id="token-test">Vérifier la clé</button><button class="btn" id="token-del">Supprimer la clé</button></div>`
-      : `<p style="margin-top:0">Pour publier un programme pour tout le monde, l'application a besoin d'une clé GitHub. Il suffit de la saisir <b>une seule fois</b> sur ce téléphone.</p>
-         <label class="field"><span>Clé GitHub (commence par github_pat_)</span><input type="password" id="token-input" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
-         <p><button class="btn primary" id="token-save">Vérifier et enregistrer</button></p>`}
-    <div id="token-status" class="status" role="status"></div>
-    <details><summary>Comment obtenir la clé ?</summary>
-      <ol class="help">
-        <li>Sur un ordinateur, se connecter au compte GitHub <b>${GH.owner}</b> et ouvrir <b>github.com/settings/personal-access-tokens/new</b>.</li>
-        <li>Nom : « Kumite publication ». Expiration : la plus longue proposée.</li>
-        <li><b>Repository access</b> → « Only select repositories » → <b>${GH.repo}</b>.</li>
-        <li><b>Permissions</b> → Repository permissions → <b>Contents</b> : « Read and write ». Rien d'autre.</li>
-        <li>« Generate token », copier la clé et la coller ici. GitHub ne la montre qu'une fois.</li>
-      </ol>
-      <p class="help small">Cette clé ne peut modifier que ce dépôt. Elle reste sur ce téléphone et n'est envoyée qu'à GitHub. Ne la partagez pas.</p>
-    </details>
   </div>`}
 
   <h2 style="margin-top:28px">Compte</h2>
@@ -886,9 +874,9 @@ async function gh(method, url, body, token = getToken()) {
 }
 const ghMessage = e => ({
   net: "Pas de connexion internet. Réessayez une fois connecté.",
-  auth: "La clé de publication est invalide ou a expiré. Créez-en une nouvelle et enregistrez-la dans l'onglet Rappels → Clé de publication.",
-  perm: "Cette clé n'a pas le droit d'écrire dans le dépôt (permission « Contents : Read and write » sur programme-kumite-2027).",
-  notoken: "Ajoutez d'abord la clé de publication GitHub (onglet Rappels → Clé de publication).",
+  auth: "La publication n'est plus autorisée (accès expiré). Prévenez l'administrateur du site pour la réactiver.",
+  perm: "La publication n'est pas autorisée. Prévenez l'administrateur du site.",
+  notoken: "La publication n'est pas encore activée. Prévenez l'administrateur du site.",
   conflict: "Le programme a été modifié en même temps ailleurs. Réessayez.",
 }[e && e.code] || "La publication a échoué. Réessayez dans un instant.");
 
@@ -913,13 +901,6 @@ async function updateShared(change, message) {
   if (!r.ok) throw new GhError('http');
   setShared(next);                               // visible tout de suite sur ce téléphone
   return next;
-}
-async function testToken(token) {
-  const r = await gh('GET', `/repos/${GH.owner}/${GH.repo}`, null, token);
-  if (r.status === 404) throw new GhError('perm');
-  if (!r.ok) throw new GhError('http');
-  const j = await r.json();
-  if (j.permissions && !j.permissions.push) throw new GhError('perm');
 }
 
 // Un nouvel Excel publié remplace les modifications manuelles des jours et semaines qu'il contient.
@@ -1005,7 +986,7 @@ function closeEditor() {
   document.getElementById('editor').hidden = true; ED = null;
   document.querySelector('main').inert = false; document.querySelector('nav.tabs').inert = false;
 }
-const noTokenNote = () => getToken() ? '' : `<div class="banner comp"><b>Clé de publication manquante</b>Pour enregistrer une modification pour tout le monde, ajoutez d'abord la clé (onglet Rappels → Clé de publication).</div>`;
+const noTokenNote = () => getToken() ? '' : `<div class="banner comp"><b>Publication pas encore activée</b>Les modifications ne peuvent pas encore être enregistrées. Prévenez l'administrateur du site.</div>`;
 
 function openDayEditor(date) {
   if (!isAdmin()) return;
@@ -1173,7 +1154,7 @@ function show(view) {
 }
 document.querySelector('nav.tabs').addEventListener('click', e => { const t = e.target.closest('.tab'); if (t) show(t.dataset.view); });
 document.querySelector('main').addEventListener('click', e => {
-  const t = e.target.closest('[data-shift],[data-goto],[data-month],[data-day],[data-filter],[data-rm-import],[data-publish],[data-unpublish],[data-edit-day],[data-edit-ev],#add-ev,#dl-ics,#pick-xlsx,#install,#pdf-month,#open-login,#open-login2,#logout,#token-save,#token-test,#token-del');
+  const t = e.target.closest('[data-shift],[data-goto],[data-month],[data-day],[data-filter],[data-rm-import],[data-publish],[data-unpublish],[data-edit-day],[data-edit-ev],#add-ev,#dl-ics,#pick-xlsx,#install,#pdf-month,#open-login,#open-login2,#logout');
   if (!t) return;
   if (t.dataset.shift) { viewDay = addDays(viewDay, +t.dataset.shift); renderToday(); }
   else if (t.dataset.goto) { e.preventDefault(); viewDay = t.dataset.goto; renderToday(); show('today'); }
@@ -1191,22 +1172,6 @@ document.querySelector('main').addEventListener('click', e => {
   else if (t.id === 'add-ev') openEventEditor(null);
   else if (t.dataset.publish !== undefined) { if (isAdmin()) publishLocal(+t.dataset.publish); }
   else if (t.dataset.unpublish !== undefined) { if (isAdmin()) unpublish(+t.dataset.unpublish); }
-  else if (t.id === 'token-save' || t.id === 'token-test') {
-    if (!isAdmin()) return;
-    const st = document.getElementById('token-status');
-    const token = t.id === 'token-save' ? document.getElementById('token-input').value.trim() : getToken();
-    if (!token) { st.className = 'status err'; st.textContent = 'Collez la clé dans le champ.'; return; }
-    st.className = 'status'; st.textContent = 'Vérification auprès de GitHub…'; t.disabled = true;
-    testToken(token).then(() => {
-      if (t.id === 'token-save') { localStorage.setItem(LS_TOKEN, token); renderSet(); }
-      const s2 = document.getElementById('token-status');
-      s2.className = 'status ok'; s2.textContent = '✓ Clé valide : vous pouvez publier pour tout le monde.';
-    }).catch(err => { st.className = 'status err'; st.textContent = ghMessage(err); t.disabled = false; });
-  }
-  else if (t.id === 'token-del') {
-    if (!confirm('Supprimer la clé de publication de ce téléphone ?')) return;
-    localStorage.removeItem(LS_TOKEN); renderSet();
-  }
   else if (t.dataset.rmImport !== undefined) {
     if (!isAdmin()) return;
     if (!confirm('Retirer ce fichier importé ? Les jours qu\'il contenait reviendront au programme d\'origine.')) return;
@@ -1254,10 +1219,19 @@ document.getElementById('gate-close').addEventListener('click', closeGate);
 document.getElementById('login-form').addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target, err = document.getElementById('login-err');
+  const btn = f.querySelector('[type=submit]'); btn.disabled = true; err.textContent = 'Vérification…';
   try {
-    if (await checkLogin(f.user.value, f.pass.value)) { setRole('admin'); closeGate(); f.reset(); }
+    const res = await checkLogin(f.user.value, f.pass.value);
+    if (res) {
+      err.textContent = '';
+      if (res.token) localStorage.setItem(LS_TOKEN, res.token); else localStorage.removeItem(LS_TOKEN);
+      setRole('admin'); closeGate(); f.reset();
+    }
     else { err.textContent = 'Identifiant ou mot de passe incorrect.'; f.pass.value = ''; f.pass.focus(); }
-  } catch { err.textContent = 'Connexion impossible dans ce navigateur. Ouvrez le lien https:// de l\'application.'; }
+  } catch (x) {
+    err.textContent = x.message === 'noconfig' ? 'Connexion impossible : vérifiez la connexion internet et réessayez.'
+                                                : 'Connexion impossible dans ce navigateur. Ouvrez le lien https:// de l\'application.';
+  } finally { btn.disabled = false; }
 });
 
 buildModel(); initCal(); loadSettings(); renderAll(); renderRole();
